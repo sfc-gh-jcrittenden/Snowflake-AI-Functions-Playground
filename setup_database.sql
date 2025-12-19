@@ -118,7 +118,7 @@ FROM @AI_FUNCTIONS_PLAYGROUND_REPO/branches/main/sample_files/images/;
 -- Note: folder name has spaces, so we use quotes
 COPY FILES
 INTO @SUPPLIER_DOCUMENTS_STAGE
-FROM @AI_FUNCTIONS_PLAYGROUND_REPO/branches/main/sample_files/supplier\ invoice\ documents/;
+FROM @AI_FUNCTIONS_PLAYGROUND_REPO/branches/main/sample_files/supplier_invoice_documents/;
 
 -- Refresh all stage directories to update metadata
 ALTER STAGE AUDIO_STAGE REFRESH;
@@ -486,8 +486,8 @@ SELECT * FROM DIRECTORY(@SUPPLIER_DOCUMENTS_STAGE);
 DROP STREAMLIT IF EXISTS AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_APP;
 
 -- Create the Streamlit app from Git repository
-CREATE STREAMLIT AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_APP
-    ROOT_LOCATION = '@AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_REPO/branches/main/github_release'
+CREATE OR REPLACE STREAMLIT AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_APP
+    FROM @AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_REPO/branches/main/
     MAIN_FILE = 'app.py'
     QUERY_WAREHOUSE = AI_FUNCTIONS_PLAYGROUND_WH
     COMMENT = 'Snowflake Cortex AI Functions Playground - Interactive demo showcasing 13 AI functions + 4 helper functions';
@@ -505,4 +505,3 @@ SELECT 'Streamlit app created! Access it via Snowsight > Streamlit or run: SHOW 
 -- ============================================================================
 
 SELECT 'Database setup completed successfully! Sample files loaded from Git repository. Streamlit app deployed.' as status;
-
