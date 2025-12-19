@@ -18,8 +18,9 @@ This demo application provides interactive examples of 12 core Cortex AI Functio
 |----------|-----------|
 | **Generative AI** | AI_COMPLETE, AI_SUMMARIZE_AGG, AI_AGG |
 | **Text Analysis** | AI_TRANSLATE, AI_SENTIMENT, AI_EXTRACT, AI_CLASSIFY, AI_FILTER, AI_REDACT |
-| **Similarity** | AI_SIMILARITY |
+| **Similarity** | AI_SIMILARITY, AI_EMBED |
 | **Media** | AI_TRANSCRIBE, AI_PARSE_DOCUMENT |
+| **Helper Functions** | TO_FILE, AI_COUNT_TOKENS, PROMPT, TRY_COMPLETE |
 
 ---
 
@@ -78,13 +79,14 @@ This demo application provides interactive examples of 12 core Cortex AI Functio
 | 5 | **AI_CLASSIFY** | Text Analysis | Text/image categorization |
 | 6 | **AI_FILTER** | Text Analysis | Boolean filtering with natural language |
 | 7 | **AI_SIMILARITY** | Similarity | Semantic similarity comparison |
-| 8 | **AI_REDACT** | Text Analysis | PII redaction and data anonymization |
-| 9 | **AI_TRANSCRIBE** | Media | Audio/video transcription |
-| 10 | **AI_PARSE_DOCUMENT** | Media | OCR and layout-aware document parsing |
-| 11 | **AI_SUMMARIZE_AGG** | Generative AI | Multi-row text summarization |
-| 12 | **AI_AGG** | Generative AI | Custom aggregation with prompts |
+| 8 | **AI_EMBED** | Similarity | Vector embeddings for text and images |
+| 9 | **AI_REDACT** | Text Analysis | PII redaction and data anonymization |
+| 10 | **AI_TRANSCRIBE** | Media | Audio/video transcription |
+| 11 | **AI_PARSE_DOCUMENT** | Media | OCR and layout-aware document parsing |
+| 12 | **AI_SUMMARIZE_AGG** | Generative AI | Multi-row text summarization |
+| 13 | **AI_AGG** | Generative AI | Custom aggregation with prompts |
 
-**At least 3 examples per function = 36 interactive demos**
+**At least 3 examples per function = 36+ interactive demos**
 
 ---
 
@@ -92,6 +94,8 @@ This demo application provides interactive examples of 12 core Cortex AI Functio
 
 - **Snowflake Account** with Cortex AI enabled
 - **Role Privileges**:
+  - ACCOUNTADMIN (for Git API Integration setup)
+  - SYSADMIN (for database/schema/table creation)
   - CREATE DATABASE, CREATE SCHEMA
   - CREATE TABLE, CREATE STAGE, CREATE VIEW  
   - CREATE STREAMLIT
@@ -100,92 +104,111 @@ This demo application provides interactive examples of 12 core Cortex AI Functio
 
 ---
 
-## 🚀 Quick Start (15 minutes or less)
+## 🚀 Installation Options
 
-### Step 1: Create Database (3 min)
+Choose your preferred installation method:
+
+| Method | Time | Complexity | Best For |
+|--------|------|------------|----------|
+| **Option A: Automated (Recommended)** | ~5 min | Easy | Quick setup, one-click deployment |
+| **Option B: Manual** | ~15 min | Moderate | Learning, customization, restricted environments |
+
+---
+
+## ⚡ Option A: Automated Installation (Recommended)
+
+The `setup_database.sql` script handles **everything automatically** using Snowflake's Git API Integration:
+
+✅ Creates database, schema, and warehouses  
+✅ Sets up Git API Integration to this repository  
+✅ Loads all sample files (audio, images, documents) directly from Git  
+✅ Creates all demo tables with sample data  
+✅ Deploys the Streamlit app directly from Git  
+
+### Steps
+
+1. **Open a Snowflake Worksheet** in Snowsight
+
+2. **Copy and execute the entire `setup_database.sql` script**
+   - The script will use ACCOUNTADMIN for the Git API Integration setup
+   - Then switches to SYSADMIN for all other operations
+
+3. **Wait for completion** (~3-5 minutes)
+   - The script creates the Git integration
+   - Fetches files from the repository
+   - Copies sample files to internal stages
+   - Deploys the Streamlit app
+
+4. **Launch the app**
+   - Navigate to **Projects** → **Streamlit** in Snowsight
+   - Click on `AI_FUNCTIONS_PLAYGROUND_APP`
+   - Or run: `SHOW STREAMLITS IN SCHEMA AI_FUNCTIONS_PLAYGROUND.DEMO;`
+
+**That's it!** 🎉 The app is ready to use.
+
+### Verify Installation
 
 ```sql
--- Execute entire setup_database.sql file in Snowflake worksheet
--- This creates AI_FUNCTIONS_PLAYGROUND database with sample data
+-- Check file counts in stages
+SELECT 'AUDIO_STAGE' as stage, COUNT(*) as files FROM DIRECTORY(@AI_FUNCTIONS_PLAYGROUND.DEMO.AUDIO_STAGE)
+UNION ALL SELECT 'DOCUMENT_STAGE', COUNT(*) FROM DIRECTORY(@AI_FUNCTIONS_PLAYGROUND.DEMO.DOCUMENT_STAGE)
+UNION ALL SELECT 'IMAGE_STAGE', COUNT(*) FROM DIRECTORY(@AI_FUNCTIONS_PLAYGROUND.DEMO.IMAGE_STAGE)
+UNION ALL SELECT 'SUPPLIER_DOCUMENTS_STAGE', COUNT(*) FROM DIRECTORY(@AI_FUNCTIONS_PLAYGROUND.DEMO.SUPPLIER_DOCUMENTS_STAGE);
+
+-- Check tables
+SELECT 'CUSTOMER_REVIEWS' as table_name, COUNT(*) as rows FROM AI_FUNCTIONS_PLAYGROUND.DEMO.CUSTOMER_REVIEWS
+UNION ALL SELECT 'FOOD_TRUCKS', COUNT(*) FROM AI_FUNCTIONS_PLAYGROUND.DEMO.FOOD_TRUCKS
+UNION ALL SELECT 'MENU_ITEMS', COUNT(*) FROM AI_FUNCTIONS_PLAYGROUND.DEMO.MENU_ITEMS;
 ```
 
-**Verify:**
-```sql
-USE DATABASE AI_FUNCTIONS_PLAYGROUND;
-USE SCHEMA DEMO;
-SHOW TABLES;  -- Should show 8 tables
-```
+---
 
-Expected Tables:
-- FOOD_TRUCKS (10 rows)
-- MENU_ITEMS (10 rows)
-- CUSTOMER_REVIEWS (40 rows)
-- SUPPORT_TICKETS (20 rows - NO PII, for general use)
-- SUPPORT_TICKETS_PII (20 rows - with PII for AI_REDACT demos only)
-- SUPPLIER_INVOICE_DETAILS (0 rows - populated via app)
-- PARSE_DOC_RAW_TEXT (0 rows - populated via app)
-- PARSE_DOC_CHUNKED_TEXT (0 rows - populated via app)
+## 📖 Option B: Manual Installation
 
-### Step 2: Deploy Streamlit App (5 min)
+For detailed step-by-step manual installation instructions, follow the blog post:
 
-**Option A: Snowflake UI (Recommended)**
+**📝 [Snowflake Cortex AISQL Playground - Medium Blog Post](https://medium.com/snowflake/snowflake-cortex-aisql-playground-a8065f472a58)**
 
-1. Navigate to **Projects** → **Streamlit**
-2. Click **+ Streamlit App**
-3. Settings:
-   - Name: `AI Functions_Demo_App`
-   - Location: `AI_FUNCTIONS_PLAYGROUND.DEMO`
-   - Warehouse: AI_FUNCTIONS_PLAYGROUND_WH (xsmall Gen2)
-4. Delete default code
-5. Copy/paste entire `app.py` content
-6. Add the pypdfium2 package to the environment by using the "Packages" menu in the upper left-hand corner
-*NOTE: Streamlit, Snowpark, and their dependencies are automatically installed. This is how you can manually add new Python packages.*
-7. Click **Run**
+The manual installation involves:
+1. Running the SQL setup script (without Git integration)
+2. Manually uploading sample files to stages via Snowsight UI
+3. Creating the Streamlit app and copy/pasting the `app.py` code
+4. Adding the `pypdfium2` package via the Packages menu
 
+### Manual Quick Reference
 
-### Step 3: Upload Sample Files to Stages (5 min)
+#### Step 1: Create Database Objects
 
-Upload the provided sample files to their corresponding stages for the AI demos to work properly.
+Execute the table creation and data insertion portions of `setup_database.sql` (skip the Git integration sections).
 
-#### File-to-Stage Mapping
+#### Step 2: Upload Sample Files Manually
 
 | Folder in `sample_files/` | Files | Target Stage | Used By |
 |---------------------------|-------|--------------|---------|
 | `audio/` | 10 .wav files | `AUDIO_STAGE` | AI_TRANSCRIBE examples |
 | `documents/` | 2 .pdf files | `DOCUMENT_STAGE` | AI_PARSE_DOCUMENT examples |
 | `images/` | 10 .jpg files | `IMAGE_STAGE` | AI_CLASSIFY, AI_FILTER, AI_SIMILARITY examples |
-| `supplier_invoices/` | 10 .pdf files | `SUPPLIER_DOCUMENTS_STAGE` | AI_EXTRACT examples |
+| `supplier_invoice_documents/` | 10 .pdf files | `SUPPLIER_DOCUMENTS_STAGE` | AI_EXTRACT examples |
 
-#### Upload via Snowsight UI (Recommended)
+Upload via Snowsight: **Data** → **Databases** → **AI_FUNCTIONS_PLAYGROUND** → **DEMO** → **Stages** → Select stage → **+ Files**
 
-1. In Snowsight, navigate to **Data** → **Databases** → **AI_FUNCTIONS_PLAYGROUND** → **DEMO**
-2. Click on **Stages** and select the target stage (e.g., `AUDIO_STAGE`)
-3. Click the **+ Files** button in the top right corner
-4. In the upload dialog:
-   - Select or drag-and-drop files from the corresponding folder
-   - Verify the schema shows `AI_FUNCTIONS_PLAYGROUND.DEMO`
-   - Verify the stage name is correct
-   - Leave the path field empty (optional)
-   - Click **Upload**
+#### Step 3: Deploy Streamlit App Manually
 
-5. Repeat for each stage:
-   - Upload `audio/*.wav` files to `AUDIO_STAGE`
-   - Upload `documents/*.pdf` files to `DOCUMENT_STAGE`
-   - Upload `images/*.jpg` files to `IMAGE_STAGE`
-   - Upload `supplier_invoices/*.pdf` files to `SUPPLIER_DOCUMENTS_STAGE`
-6. Enable Directory table to view the file contents in UI
+1. Navigate to **Projects** → **Streamlit** in Snowsight
+2. Click **+ Streamlit App**
+3. Settings:
+   - Name: `AI_FUNCTIONS_PLAYGROUND_APP`
+   - Location: `AI_FUNCTIONS_PLAYGROUND.DEMO`
+   - Warehouse: `AI_FUNCTIONS_PLAYGROUND_WH`
+4. Delete default code and paste entire `app.py` content
+5. Add `pypdfium2` package via the **Packages** menu
+6. Click **Run**
 
-**Verify uploads via SQL (optional):**
-```sql
-LIST @AI_FUNCTIONS_PLAYGROUND.DEMO.AUDIO_STAGE;               -- Should show 10 .wav files
-LIST @AI_FUNCTIONS_PLAYGROUND.DEMO.DOCUMENT_STAGE;            -- Should show 2 .pdf files
-LIST @AI_FUNCTIONS_PLAYGROUND.DEMO.IMAGE_STAGE;               -- Should show 10 .jpg files
-LIST @AI_FUNCTIONS_PLAYGROUND.DEMO.SUPPLIER_DOCUMENTS_STAGE;  -- Should show 10 .pdf files
-```
+---
 
-📖 **Full Upload Documentation:** [Staging Files using Snowsight](https://docs.snowflake.com/en/user-guide/data-load-local-file-system-stage-ui)
+## 🔐 Grant Access to Other Users
 
-### Step 4: Grant Access (2 min)
+After installation (either method), grant access to other roles:
 
 ```sql
 -- Replace YOUR_ROLE with actual role name
@@ -195,13 +218,6 @@ GRANT SELECT ON ALL TABLES IN SCHEMA AI_FUNCTIONS_PLAYGROUND.DEMO TO ROLE YOUR_R
 GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE YOUR_ROLE;
 GRANT USAGE ON STREAMLIT AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_APP TO ROLE YOUR_ROLE;
 ```
-
-### Step 5: Launch & Test
-
-1. Open Streamlit app URL
-2. Navigate functions via sidebar
-3. Try interactive examples
-4. View SQL queries for learning
 
 ---
 
@@ -226,6 +242,7 @@ GRANT USAGE ON STREAMLIT AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_AP
 - **Cost Transparency**: Pricing on each function page
 - **Best Practices**: Proper function usage demonstrated
 - **Error Handling**: SQL escaping for apostrophes
+- **Pricing Calculator**: Interactive cost estimation tool
 
 ---
 
@@ -238,17 +255,24 @@ GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE YOUR_ROLE;
 ```
 
 ### "Insufficient privileges"
-**Solution:** Grant all required permissions (see Step 3 above)
+**Solution:** Grant all required permissions (see Grant Access section above)
 
 ### "Stage does not exist"
 **Solution:** Re-run `setup_database.sql`
 
+### Git API Integration Fails
+**Solution:** Ensure you have ACCOUNTADMIN privileges for creating API integrations:
+```sql
+USE ROLE ACCOUNTADMIN;
+-- Then re-run the API integration creation
+```
 
 ### Streamlit Won't Load
 **Check:**
 - Warehouse is running
 - App has AI_FUNCTIONS_PLAYGROUND database access
 - No syntax errors in app.py
+- `pypdfium2` package is installed (via environment.yml or Packages menu)
 
 ---
 
@@ -258,6 +282,7 @@ GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE YOUR_ROLE;
 - **Streamlit Docs**: https://docs.snowflake.com/en/developer-guide/streamlit/about-streamlit
 - **Tasty Bytes**: https://www.snowflake.com/en/developers/guides/tasty-bytes-introduction/
 - **Pricing**: https://www.snowflake.com/legal-files/CreditConsumptionTable.pdf
+- **Blog Post**: https://medium.com/snowflake/snowflake-cortex-aisql-playground-a8065f472a58
 
 ---
 
@@ -274,9 +299,10 @@ GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE YOUR_ROLE;
 
 | File | Purpose | Details |
 |------|---------|---------|
-| `app.py` | Main Streamlit application | 3,000+ lines, 12 functions, 36 examples |
-| `setup_database.sql` | Database setup script | Creates 16 objects with 100 rows of data |
-| `sample_files/` | Unstructured data files | 10 audio, 10 images, 2 PDFs for stages |
+| `app.py` | Main Streamlit application | 4,800+ lines, 13 AI functions + 4 helper functions, 40+ examples |
+| `setup_database.sql` | Database setup script | Creates all objects, Git integration, auto-deploys app |
+| `environment.yml` | Python dependencies | Specifies pypdfium2 package for Streamlit |
+| `sample_files/` | Unstructured data files | 10 audio, 10 images, 12 PDFs for stages |
 | `README.md` | Complete documentation | Setup, troubleshooting, customization |
 
 
@@ -308,12 +334,12 @@ show_example_card("New Example Title", "Description", 4)
 
 Your deployment is successful when:
 
-- ✅ Database has 18 objects created (2 warehouses, 4 stages, 8 tables, 2 views)
+- ✅ Database has 18+ objects created (2 warehouses, 4 stages, 8 tables, 2 views)
 - ✅ Tables contain 100 rows of sample data (80 in core tables + 20 PII tickets)
 - ✅ Streamlit app loads without errors
-- ✅ All 12 function pages accessible via sidebar
+- ✅ All 13+ function pages accessible via sidebar
 - ✅ SQL queries execute and return results
-- ✅ Sample files uploaded to 4 internal stages
+- ✅ Sample files present in all 4 internal stages
 
 ---
 
@@ -326,7 +352,7 @@ Your deployment is successful when:
 **For this demo application:**
 - Review code comments in `app.py`
 - Check troubleshooting section above
-- Consult `Cursor_Instructions.md` for build context
+- Follow the [blog post](https://medium.com/snowflake/snowflake-cortex-aisql-playground-a8065f472a58) for detailed walkthrough
 
 ---
 
@@ -338,4 +364,4 @@ This demo application is provided as-is for educational and demonstration purpos
 
 **Built with ❄️ Snowflake + Cursor | Powered by Cortex AI**
 
-**Version 1.0** | Last Updated: November 7, 2025
+**Version 2.0** | Last Updated: December 2025

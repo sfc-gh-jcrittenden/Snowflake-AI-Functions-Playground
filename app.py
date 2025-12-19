@@ -71,6 +71,21 @@ st.markdown(f"""
         box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
     }}
     
+    .main-header h1, .main-header p, .main-header * {{
+        color: white !important;
+        margin: 0;
+    }}
+    
+    .main-header h1 {{
+        font-size: 2rem;
+        margin-bottom: 8px;
+    }}
+    
+    .main-header p {{
+        font-size: 1.1rem;
+        opacity: 0.95;
+    }}
+    
     /* Card styling for examples */
     .demo-card {{
         background: linear-gradient(to right, #F8FAFC 0%, #FFFFFF 100%);
@@ -259,7 +274,7 @@ st.sidebar.markdown("""
 
 st.sidebar.markdown("---")
 
-# Define all pages
+# Define all pages - organized by category
 pages = {
     "🏠 Home": "home",
     "🤖 AI_COMPLETE": "ai_complete",
@@ -268,12 +283,15 @@ pages = {
     "🔍 AI_EXTRACT": "ai_extract",
     "🏷️ AI_CLASSIFY": "ai_classify",
     "🎯 AI_FILTER": "ai_filter",
+    "📊 AI_EMBED": "ai_embed",
     "🔗 AI_SIMILARITY": "ai_similarity",
     "🔒 AI_REDACT": "ai_redact",
     "🎙️ AI_TRANSCRIBE": "ai_transcribe",
     "📄 AI_PARSE_DOCUMENT": "ai_parse_document",
     "📝 AI_SUMMARIZE_AGG": "ai_summarize_agg",
-    "📊 AI_AGG": "ai_agg"
+    "📈 AI_AGG": "ai_agg",
+    "🔧 Helper Functions": "helper_functions",
+    "💰 Pricing Calculator": "pricing_calculator"
 }
 
 # Page selection
@@ -302,8 +320,8 @@ def page_home():
     st.markdown("""
     ## Welcome to the Cortex AI Functions Interactive Demo!
     
-    This application demonstrates **12 core Snowflake Cortex AI Functions** using real-world scenarios 
-    from the Tasty Bytes food truck business.
+    This application demonstrates **13 Snowflake Cortex AI Functions** plus **4 Helper Functions** and includes 
+    a **Pricing Calculator** - all using real-world scenarios from the Tasty Bytes food truck business.
     
     ### What are Cortex AI Functions?
     
@@ -353,6 +371,9 @@ def page_home():
     **[AI_FILTER](https://docs.snowflake.com/en/sql-reference/functions/ai_filter)**  
     Returns True or False for a given text or image input, allowing you to filter results in SELECT, WHERE, or JOIN ... ON clauses.
     
+    **[AI_EMBED](https://docs.snowflake.com/en/sql-reference/functions/ai_embed)**  
+    Creates vector embeddings from text or images for similarity search, clustering, and classification.
+    
     **[AI_SIMILARITY](https://docs.snowflake.com/en/sql-reference/functions/ai_similarity)**  
     Calculates the embedding similarity between two inputs.
     
@@ -370,6 +391,34 @@ def page_home():
     
     **[AI_AGG](https://docs.snowflake.com/en/sql-reference/functions/ai_agg)**  
     Aggregates a text column and returns insights across multiple rows based on a user-defined prompt. This function isn't subject to context window limitations.
+    """)
+    
+    st.markdown("### 🔧 Helper Functions")
+    
+    st.markdown("""
+    Helper functions reduce failures when running Cortex AI Functions by helping you prepare inputs and handle errors.
+    
+    **[TO_FILE](https://docs.snowflake.com/en/sql-reference/functions/to_file)**  
+    Creates a reference to a file in an internal or external stage for use with AI_COMPLETE and other functions that accept files.
+    
+    **[AI_COUNT_TOKENS](https://docs.snowflake.com/en/sql-reference/functions/ai_count_tokens)**  
+    Returns the token count based on the model or Cortex function specified. Use to estimate costs and avoid exceeding model limits.
+    
+    **[PROMPT](https://docs.snowflake.com/en/sql-reference/functions/prompt)**  
+    Constructs structured prompt objects for use with AI_COMPLETE and other functions. Efficiently handles files in templates.
+    
+    **[TRY_COMPLETE](https://docs.snowflake.com/en/sql-reference/functions/try_complete)**  
+    Works like COMPLETE but returns NULL when the function could not execute instead of an error code.
+    """)
+    
+    st.markdown("### 💰 Pricing Calculator")
+    
+    st.markdown("""
+    Use the **Pricing Calculator** to estimate your Cortex AI Functions costs based on your usage patterns:
+    - Select functions and models
+    - Configure input/output tokens and row counts
+    - Get daily and monthly cost estimates
+    - Compare costs across different AI_COMPLETE models
     """)
     
     st.markdown("---")
@@ -445,7 +494,7 @@ def page_ai_complete():
         menu_item = st.selectbox("Select a menu item:", 
                                  ["Carne Asada Taco", "Tonkotsu Ramen", "Lamb Gyro", "Classic Poutine"])
     with col2:
-        model_ex1 = st.selectbox("Model:", AI_COMPLETE_MODELS, key="model_ex1")
+        model_ex1 = st.selectbox("Model:", AI_COMPLETE_MODELS, index=AI_COMPLETE_MODELS.index("claude-sonnet-4-5"), key="model_ex1")
     
     if st.button("Generate Description", key="gen_desc"):
         with st.spinner("Generating..."):
@@ -477,7 +526,7 @@ def page_ai_complete():
     with col1:
         st.write("Generate marketing copy for all menu items in the database")
     with col2:
-        model_ex2 = st.selectbox("Model:", AI_COMPLETE_MODELS, key="model_ex2")
+        model_ex2 = st.selectbox("Model:", AI_COMPLETE_MODELS, index=AI_COMPLETE_MODELS.index("claude-sonnet-4-5"), key="model_ex2")
     
     if st.button("Enrich All Menu Items", key="bulk_menu"):
         with st.spinner("Processing all menu items..."):
@@ -515,7 +564,7 @@ def page_ai_complete():
     with col1:
         st.write("Automatically categorize and suggest actions for support tickets")
     with col2:
-        model_ex3 = st.selectbox("Model:", AI_COMPLETE_MODELS, key="model_ex3")
+        model_ex3 = st.selectbox("Model:", AI_COMPLETE_MODELS, index=AI_COMPLETE_MODELS.index("claude-sonnet-4-5"), key="model_ex3")
     
     if st.button("Categorize Tickets", key="bulk_tickets"):
         with st.spinner("Processing support tickets..."):
@@ -576,15 +625,15 @@ def page_ai_complete():
     
     col1, col2 = st.columns(2)
     with col1:
-        model = st.selectbox("Select model:", AI_COMPLETE_MODELS, key="model_ex4")
+        model = st.selectbox("Select model:", AI_COMPLETE_MODELS, index=AI_COMPLETE_MODELS.index("claude-sonnet-4-5"), key="model_ex4")
         
         # Model guidance
         model_info = {
             "claude-sonnet-4-5": "🌟 Latest Claude - Best quality, reasoning",
             "openai-gpt-5": "🚀 Latest OpenAI - Advanced capabilities",
             "llama4-maverick": "💰 Cost-effective - Great performance/price",
-            "claude-3-5-sonnet": "⚡ Proven quality - Fast and reliable",
-            "llama3.1-70b": "🎯 Open-source - Good balance"
+            "claude-4-sonnet": "⚡ Proven quality - Fast and reliable",
+            "mistral-large2": "🎯 Strong reasoning - Good balance"
         }
         st.caption(model_info.get(model, ""))
         
@@ -2606,7 +2655,7 @@ def page_ai_transcribe():
             key="audio3"
         )
     with col2:
-        model_ex3_transcribe = st.selectbox("Model:", AI_COMPLETE_MODELS, key="model_transcribe_ex3")
+        model_ex3_transcribe = st.selectbox("Model:", AI_COMPLETE_MODELS, index=AI_COMPLETE_MODELS.index("claude-sonnet-4-5"), key="model_transcribe_ex3")
     
     if st.button("Transcribe & Generate Response", key="transcribe_complete"):
         with st.spinner("Transcribing and generating response..."):
@@ -2656,7 +2705,7 @@ def page_ai_transcribe():
     with col1:
         num_calls = st.slider("Number of calls to analyze:", min_value=2, max_value=5, value=3, key="num_calls_dashboard")
     with col2:
-        model_ex4_transcribe = st.selectbox("Model:", AI_COMPLETE_MODELS, key="model_transcribe_ex4")
+        model_ex4_transcribe = st.selectbox("Model:", AI_COMPLETE_MODELS, index=AI_COMPLETE_MODELS.index("claude-sonnet-4-5"), key="model_transcribe_ex4")
     
     if st.button("Analyze Calls", key="analyze_calls_dashboard"):
         with st.spinner(f"Processing {num_calls} call recordings..."):
@@ -3269,7 +3318,7 @@ def page_ai_summarize_agg():
 def page_ai_agg():
     show_header()
     
-    st.title("📊 AI_AGG")
+    st.title("📈 AI_AGG")
     
     multimodal_badge = show_multimodal_support(text=True, images=False, documents=False, audio=False)
     st.markdown(f"""
@@ -3405,6 +3454,1392 @@ def page_ai_agg():
     """)
 
 # =============================================================================
+# PAGE: AI_EMBED
+# =============================================================================
+
+def page_ai_embed():
+    show_header()
+    
+    st.title("📊 AI_EMBED")
+    
+    multimodal_badge = show_multimodal_support(text=True, images=True, documents=False, audio=False)
+    st.markdown(f"""
+    **AI_EMBED** creates vector embeddings from text or images. Embeddings are numerical representations 
+    that capture semantic meaning and can be used for similarity search, clustering, classification, and more.
+    
+    {multimodal_badge} &nbsp;&nbsp; 📖 [View Documentation](https://docs.snowflake.com/en/sql-reference/functions/ai_embed)
+    
+    **💰 Cost (Table 6a):**
+    - Text embeddings: 0.03-0.07 credits per 1M tokens (varies by model)
+    - Image embeddings: 0.06 credits per 1M tokens (voyage-multimodal-3)
+    
+    [View pricing details](https://www.snowflake.com/legal-files/CreditConsumptionTable.pdf)
+    """, unsafe_allow_html=True)
+    
+    # Available embedding models
+    st.markdown("### 🧠 Available Embedding Models")
+    
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        st.markdown("""
+        **Text Embedding Models (1024 dimensions):**
+        - `snowflake-arctic-embed-l-v2.0`
+        - `snowflake-arctic-embed-l-v2.0-8k`
+        - `nv-embed-qa-4`
+        - `multilingual-e5-large`
+        - `voyage-multilingual-2`
+        
+        **Text Embedding Models (768 dimensions):**
+        - `snowflake-arctic-embed-m-v1.5`
+        - `snowflake-arctic-embed-m`
+        - `e5-base-v2`
+        """)
+    
+    with col2:
+        st.markdown("""
+        **Image Embedding Model:**
+        - `voyage-multimodal-3` (1024 dimensions)
+        
+        **Model Selection Tips:**
+        - Use `snowflake-arctic-embed-l-v2.0` for best quality
+        - Use `e5-base-v2` for fastest/cheapest embeddings
+        - Use `voyage-multilingual-2` for multilingual text
+        - Use `voyage-multimodal-3` for images
+        """)
+    
+    st.markdown("---")
+    
+    # Example 1: Generate Text Embeddings
+    show_example_card(
+        "Generate Text Embeddings",
+        "Create vector embeddings for text that capture semantic meaning",
+        1
+    )
+    
+    text_model = st.selectbox(
+        "Select embedding model:",
+        [
+            "snowflake-arctic-embed-l-v2.0",
+            "snowflake-arctic-embed-m-v1.5",
+            "e5-base-v2",
+            "multilingual-e5-large",
+            "voyage-multilingual-2",
+            "nv-embed-qa-4"
+        ],
+        key="embed_model"
+    )
+    
+    sample_text = st.text_area(
+        "Enter text to embed:",
+        "The Tasty Bytes food truck serves delicious gourmet burgers with fresh ingredients and unique flavor combinations.",
+        key="embed_text"
+    )
+    
+    if st.button("Generate Embedding", key="gen_embed"):
+        with st.spinner("Generating embedding..."):
+            escaped_text = escape_sql_string(sample_text)
+            query = f"""
+            SELECT 
+                AI_EMBED('{text_model}', '{escaped_text}') as embedding,
+                VECTOR_INNER_PRODUCT(
+                    AI_EMBED('{text_model}', '{escaped_text}'),
+                    AI_EMBED('{text_model}', '{escaped_text}')
+                ) as self_similarity
+            """
+            result, error = execute_query(query)
+            if result:
+                embedding = result[0]['EMBEDDING']
+                st.success("**✅ Embedding generated successfully!**")
+                
+                col1, col2 = st.columns([2, 1])
+                with col1:
+                    st.markdown("**📐 Embedding Vector (truncated):**")
+                    # Show first 10 dimensions
+                    embedding_str = str(embedding)
+                    st.code(embedding_str[:200] + "...", language="text")
+                    
+                with col2:
+                    st.metric("Self-Similarity", f"{result[0]['SELF_SIMILARITY']:.4f}")
+                    st.caption("Should be ~1.0 (normalized)")
+                
+                st.code(query, language="sql")
+            elif error:
+                st.error(f"Error: {error}")
+    
+    st.markdown("---")
+    
+    # Example 2: Compare Embeddings for Menu Items
+    show_example_card(
+        "Semantic Search with Menu Items",
+        "Find menu items semantically similar to a search query using embeddings",
+        2
+    )
+    
+    search_query = st.text_input(
+        "Enter search query:",
+        "spicy Asian noodles",
+        key="menu_search"
+    )
+    
+    if st.button("Search Menu Items", key="search_menu"):
+        with st.spinner("Searching menu items..."):
+            escaped_query = escape_sql_string(search_query)
+            query = f"""
+            SELECT 
+                item_name,
+                description_english,
+                price,
+                category,
+                VECTOR_COSINE_SIMILARITY(
+                    AI_EMBED('snowflake-arctic-embed-m-v1.5', description_english),
+                    AI_EMBED('snowflake-arctic-embed-m-v1.5', '{escaped_query}')
+                ) as similarity_score
+            FROM AI_FUNCTIONS_PLAYGROUND.DEMO.MENU_ITEMS
+            ORDER BY similarity_score DESC
+            LIMIT 10
+            """
+            result, error = execute_query(query)
+            if result:
+                st.success(f"**✅ Found {len(result)} matching menu items:**")
+                
+                display_df = []
+                for row in result:
+                    display_df.append({
+                        'Item': row['ITEM_NAME'],
+                        'Category': row['CATEGORY'],
+                        'Similarity': f"{row['SIMILARITY_SCORE']:.4f}",
+                        'Price': f"${row['PRICE']:.2f}",
+                        'Description': row['DESCRIPTION_ENGLISH']
+                    })
+                
+                st.dataframe(display_df, use_container_width=True)
+                st.code(query, language="sql")
+            elif error:
+                st.error(f"Error: {error}")
+    
+    st.markdown("---")
+    
+    # Example 3: Image Embeddings
+    show_example_card(
+        "Generate Image Embeddings",
+        "Create vector embeddings from food images for visual similarity search",
+        3
+    )
+    
+    st.info("📸 **Image Embeddings:** Using `voyage-multimodal-3` model to embed food images from the stage")
+    
+    # Get list of available images
+    images_query = "SELECT RELATIVE_PATH FROM DIRECTORY('@AI_FUNCTIONS_PLAYGROUND.DEMO.IMAGE_STAGE') ORDER BY RELATIVE_PATH"
+    images_result, _ = execute_query(images_query)
+    
+    if images_result:
+        available_images = [row['RELATIVE_PATH'] for row in images_result]
+        selected_image = st.selectbox("Select an image:", available_images, key="embed_image")
+        
+        # Display selected image
+        col1, col2 = st.columns([1, 2])
+        with col1:
+            try:
+                image_url = session.sql(f"SELECT GET_PRESIGNED_URL('@AI_FUNCTIONS_PLAYGROUND.DEMO.IMAGE_STAGE', '{selected_image}', 3600) as url").collect()[0]['URL']
+                st.image(image_url, caption=selected_image, width=200)
+            except Exception as e:
+                st.warning(f"Could not display image preview: {e}")
+        
+        with col2:
+            if st.button("Generate Image Embedding", key="gen_img_embed"):
+                with st.spinner("Generating image embedding..."):
+                    query = f"""
+                    SELECT 
+                        AI_EMBED('voyage-multimodal-3', 
+                            TO_FILE('@AI_FUNCTIONS_PLAYGROUND.DEMO.IMAGE_STAGE', '{selected_image}')
+                        ) as embedding
+                    """
+                    result, error = execute_query(query)
+                    if result:
+                        st.success("**✅ Image embedding generated!**")
+                        embedding_str = str(result[0]['EMBEDDING'])
+                        st.markdown("**📐 Embedding Vector (truncated):**")
+                        st.code(embedding_str[:200] + "...", language="text")
+                        st.code(query, language="sql")
+                    elif error:
+                        st.error(f"Error: {error}")
+    
+    st.markdown("---")
+    
+    # Example 4: Store Embeddings in a Table
+    show_example_card(
+        "Store Embeddings for Production Use",
+        "Create a table with pre-computed embeddings for efficient similarity search",
+        4
+    )
+    
+    st.markdown("""
+    **💡 Best Practice:** Pre-compute and store embeddings in a table with a VECTOR column for efficient similarity search.
+    This avoids recomputing embeddings on every query, saving both time and credits.
+    """)
+    
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        if st.button("Step 1: Create Embeddings Table", key="create_embed_table"):
+            with st.spinner("Creating embeddings table and populating with menu item embeddings..."):
+                # Create table
+                create_query = """
+                CREATE OR REPLACE TABLE AI_FUNCTIONS_PLAYGROUND.DEMO.MENU_EMBEDDINGS (
+                    menu_id INT,
+                    item_name VARCHAR,
+                    description_english VARCHAR,
+                    embedding VECTOR(FLOAT, 768)
+                )
+                """
+                result, error = execute_query(create_query)
+                if error:
+                    st.error(f"Error creating table: {error}")
+                else:
+                    st.success("**✅ Table created!**")
+                    st.code(create_query, language="sql")
+                    
+                    # Insert embeddings
+                    insert_query = """
+                    INSERT INTO AI_FUNCTIONS_PLAYGROUND.DEMO.MENU_EMBEDDINGS
+                    SELECT 
+                        menu_id,
+                        item_name,
+                        description_english,
+                        AI_EMBED('snowflake-arctic-embed-m-v1.5', description_english)
+                    FROM AI_FUNCTIONS_PLAYGROUND.DEMO.MENU_ITEMS
+                    """
+                    result, error = execute_query(insert_query)
+                    if error:
+                        st.error(f"Error inserting embeddings: {error}")
+                    else:
+                        # Count rows
+                        count_result, _ = execute_query("SELECT COUNT(*) as cnt FROM AI_FUNCTIONS_PLAYGROUND.DEMO.MENU_EMBEDDINGS")
+                        if count_result:
+                            st.success(f"**✅ Inserted {count_result[0]['CNT']} embeddings!**")
+                        st.code(insert_query, language="sql")
+    
+    with col2:
+        embed_search_query = st.text_input(
+            "Search query for stored embeddings:",
+            "spicy food",
+            key="embed_table_search"
+        )
+        
+        if st.button("Step 2: Search Using Stored Embeddings", key="search_embed_table"):
+            with st.spinner("Searching using pre-computed embeddings..."):
+                escaped_query = escape_sql_string(embed_search_query)
+                search_query = f"""
+                SELECT 
+                    item_name,
+                    description_english,
+                    VECTOR_COSINE_SIMILARITY(
+                        embedding,
+                        AI_EMBED('snowflake-arctic-embed-m-v1.5', '{escaped_query}')
+                    ) as similarity
+                FROM AI_FUNCTIONS_PLAYGROUND.DEMO.MENU_EMBEDDINGS
+                ORDER BY similarity DESC
+                LIMIT 5
+                """
+                result, error = execute_query(search_query)
+                if result:
+                    st.success(f"**✅ Found {len(result)} matching items:**")
+                    
+                    display_df = []
+                    for row in result:
+                        display_df.append({
+                            'Item': row['ITEM_NAME'],
+                            'Similarity': f"{row['SIMILARITY']:.4f}",
+                            'Description': row['DESCRIPTION_ENGLISH']
+                        })
+                    
+                    st.dataframe(display_df, use_container_width=True)
+                    st.code(search_query, language="sql")
+                elif error:
+                    st.error(f"Error: {error}")
+                    st.info("💡 **Tip:** Run Step 1 first to create the embeddings table.")
+    
+    st.markdown("---")
+    
+    st.markdown("""
+    ### 📊 Use Cases for Embeddings
+    
+    | Use Case | Description |
+    |----------|-------------|
+    | **Semantic Search** | Find items by meaning, not keywords |
+    | **Duplicate Detection** | Find similar content across datasets |
+    | **Clustering** | Group similar items together |
+    | **Classification** | Use embeddings as features for ML models |
+    | **Recommendation** | Suggest similar products or content |
+    | **Anomaly Detection** | Find outliers in embedded space |
+    """)
+
+# =============================================================================
+# PAGE: HELPER FUNCTIONS
+# =============================================================================
+
+def page_helper_functions():
+    show_header()
+    
+    st.title("🔧 Helper Functions")
+    
+    st.markdown("""
+    **Helper functions** are purpose-built managed functions that reduce failures when running Cortex AI Functions.
+    They help you prepare inputs, count tokens, and handle errors gracefully.
+    
+    📖 [View Documentation](https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql#helper-functions)
+    """)
+    
+    # Create tabs for each helper function
+    tab1, tab2, tab3, tab4 = st.tabs(["📁 TO_FILE", "🔢 AI_COUNT_TOKENS", "📝 PROMPT", "🛡️ TRY_COMPLETE"])
+    
+    # =========================================================================
+    # TAB 1: TO_FILE
+    # =========================================================================
+    with tab1:
+        st.markdown("## 📁 TO_FILE")
+        st.markdown("""
+        **TO_FILE** creates a reference to a file in an internal or external stage for use with AI_COMPLETE and 
+        other functions that accept files. Essential for processing images, documents, and audio files.
+        
+        📖 [View Documentation](https://docs.snowflake.com/en/sql-reference/functions/to_file)
+        """)
+        
+        st.markdown("### Syntax")
+        st.code("""
+-- Using stage name and relative path
+TO_FILE( '<stage_name>', '<relative_path>' )
+
+-- Using file URL
+TO_FILE( '<file_url>' )
+
+-- Using metadata object
+TO_FILE( <metadata> )
+        """, language="sql")
+        
+        st.markdown("---")
+        
+        # Example 1: Basic TO_FILE usage
+        show_example_card(
+            "Create File Reference from Stage",
+            "Create a FILE object from a staged file for use with AI functions",
+            1
+        )
+        
+        # Get available images
+        images_query = "SELECT RELATIVE_PATH FROM DIRECTORY('@AI_FUNCTIONS_PLAYGROUND.DEMO.IMAGE_STAGE') ORDER BY RELATIVE_PATH"
+        images_result, _ = execute_query(images_query)
+        
+        if images_result:
+            available_images = [row['RELATIVE_PATH'] for row in images_result]
+            selected_file = st.selectbox("Select a file:", available_images, key="tofile_select")
+            
+            if st.button("Create File Reference", key="create_file_ref"):
+                with st.spinner("Creating file reference..."):
+                    query = f"""
+                    SELECT TO_FILE('@AI_FUNCTIONS_PLAYGROUND.DEMO.IMAGE_STAGE', '{selected_file}') as file_info
+                    """
+                    result, error = execute_query(query)
+                    if result:
+                        st.success("**✅ File reference created!**")
+                        st.json(result[0]['FILE_INFO'])
+                        st.code(query, language="sql")
+                    elif error:
+                        st.error(f"Error: {error}")
+        
+        st.markdown("---")
+        
+        # Example 2: TO_FILE with AI_COMPLETE
+        show_example_card(
+            "Use TO_FILE with AI_COMPLETE",
+            "Pass image files to AI_COMPLETE for vision analysis",
+            2
+        )
+        
+        if images_result:
+            col1, col2 = st.columns([3, 1])
+            with col1:
+                img_for_analysis = st.selectbox("Select image for AI analysis:", available_images, key="tofile_ai")
+            with col2:
+                tofile_model = st.selectbox("Model:", AI_COMPLETE_MODELS, index=AI_COMPLETE_MODELS.index("claude-sonnet-4-5"), key="tofile_model")
+            
+            # Show image preview
+            try:
+                image_url = session.sql(f"SELECT GET_PRESIGNED_URL('@AI_FUNCTIONS_PLAYGROUND.DEMO.IMAGE_STAGE', '{img_for_analysis}', 3600) as url").collect()[0]['URL']
+                st.image(image_url, caption=img_for_analysis, width=200)
+            except Exception:
+                pass
+            
+            if st.button("Analyze Image with AI_COMPLETE", key="tofile_analyze"):
+                with st.spinner("Analyzing image..."):
+                    query = f"""
+                    SELECT AI_COMPLETE(
+                        '{tofile_model}',
+                        'Describe this food image in 2-3 sentences. What dish is it and what are its main ingredients?',
+                        TO_FILE('@AI_FUNCTIONS_PLAYGROUND.DEMO.IMAGE_STAGE', '{img_for_analysis}')
+                    ) as description
+                    """
+                    result, error = execute_query(query)
+                    if result:
+                        st.success("**✅ Image analyzed!**")
+                        st.markdown("**AI Description:**")
+                        st.info(result[0]['DESCRIPTION'])
+                        st.code(query, language="sql")
+                    elif error:
+                        st.error(f"Error: {error}")
+    
+    # =========================================================================
+    # TAB 2: AI_COUNT_TOKENS
+    # =========================================================================
+    with tab2:
+        st.markdown("## 🔢 AI_COUNT_TOKENS")
+        st.markdown("""
+        **AI_COUNT_TOKENS** returns the number of tokens in a prompt for the specified LLM or task-specific function.
+        Use this to size your AI workloads and estimate costs before running expensive operations.
+        
+        📖 [View Documentation](https://docs.snowflake.com/en/sql-reference/functions/ai_count_tokens)
+        
+        **💰 Why Count Tokens?**
+        - Avoid exceeding model context limits
+        - Estimate costs before running queries
+        - Optimize prompts for efficiency
+        """)
+        
+        # Warning about unsupported models
+        st.warning("""
+        ⚠️ **Model Limitations:** AI_COUNT_TOKENS does not currently support all models.
+        
+        **Unsupported AI_COMPLETE models:**
+        `claude-4-opus`, `claude-4-sonnet`, `claude-3-7-sonnet`, `claude-3-5-sonnet`, `openai-gpt-4.1`, `openai-o4-mini`
+        
+        **Unsupported AI_EMBED models:**
+        `snowflake-arctic-embed-l-v2.0-8k`
+        """)
+        
+        # Define supported models for AI_COUNT_TOKENS (excludes unsupported models)
+        AI_COUNT_TOKENS_SUPPORTED_MODELS = [
+            "deepseek-r1",
+            "llama3.1-70b",
+            "llama3.1-8b",
+            "llama3.3-70b",
+            "llama4-maverick",
+            "llama4-scout",
+            "mistral-large2",
+            "snowflake-arctic"
+        ]
+        
+        st.markdown("### Syntax")
+        st.code("""
+-- For AI_COMPLETE (requires model name)
+AI_COUNT_TOKENS('ai_complete', '<model_name>', '<input_text>')
+
+-- For task-specific functions (no model needed)
+AI_COUNT_TOKENS('ai_sentiment', '<input_text>')
+AI_COUNT_TOKENS('ai_classify', '<input_text>', <categories>)
+        """, language="sql")
+        
+        st.markdown("---")
+        
+        # Example 1: Count tokens for AI_COMPLETE
+        show_example_card(
+            "Count Tokens for AI_COMPLETE",
+            "See how many tokens your prompt will use with a specific model",
+            1
+        )
+        
+        token_model = st.selectbox(
+            "Select model:",
+            AI_COUNT_TOKENS_SUPPORTED_MODELS,
+            index=AI_COUNT_TOKENS_SUPPORTED_MODELS.index("llama3.3-70b"),
+            key="token_model"
+        )
+        
+        token_text = st.text_area(
+            "Enter text to count tokens:",
+            "Write a detailed menu description for a gourmet burger with truffle aioli, aged cheddar, caramelized onions, and premium wagyu beef patty.",
+            key="token_text"
+        )
+        
+        if st.button("Count Tokens", key="count_tokens"):
+            with st.spinner("Counting tokens..."):
+                escaped_text = escape_sql_string(token_text)
+                query = f"""
+                SELECT 
+                    AI_COUNT_TOKENS('ai_complete', '{token_model}', '{escaped_text}') as token_count,
+                    LENGTH('{escaped_text}') as char_count
+                """
+                result, error = execute_query(query)
+                if result:
+                    col1, col2, col3 = st.columns(3)
+                    with col1:
+                        st.metric("Token Count", result[0]['TOKEN_COUNT'])
+                    with col2:
+                        st.metric("Character Count", result[0]['CHAR_COUNT'])
+                    with col3:
+                        ratio = result[0]['CHAR_COUNT'] / result[0]['TOKEN_COUNT'] if result[0]['TOKEN_COUNT'] > 0 else 0
+                        st.metric("Chars per Token", f"{ratio:.1f}")
+                    
+                    st.code(query, language="sql")
+                elif error:
+                    st.error(f"Error: {error}")
+        
+        st.markdown("---")
+        
+        # Example 2: Count tokens for AI_COMPLETE with different models
+        show_example_card(
+            "Compare Token Counts Across Models",
+            "See how different AI_COMPLETE models tokenize the same text",
+            2
+        )
+        
+        comparison_text = st.text_area(
+            "Text for comparison:",
+            "The truffle pizza was absolutely divine! Crispy crust, perfect amount of cheese, and the truffle oil elevated it to another level.",
+            key="comparison_text"
+        )
+        
+        if st.button("Compare Token Counts", key="compare_tokens"):
+            with st.spinner("Comparing token counts across models..."):
+                escaped_text = escape_sql_string(comparison_text)
+                query = f"""
+                SELECT 
+                    'llama3.3-70b' as model,
+                    AI_COUNT_TOKENS('ai_complete', 'llama3.3-70b', '{escaped_text}') as token_count
+                UNION ALL
+                SELECT 
+                    'llama4-maverick' as model,
+                    AI_COUNT_TOKENS('ai_complete', 'llama4-maverick', '{escaped_text}') as token_count
+                UNION ALL
+                SELECT 
+                    'mistral-large2' as model,
+                    AI_COUNT_TOKENS('ai_complete', 'mistral-large2', '{escaped_text}') as token_count
+                UNION ALL
+                SELECT 
+                    'snowflake-arctic' as model,
+                    AI_COUNT_TOKENS('ai_complete', 'snowflake-arctic', '{escaped_text}') as token_count
+                """
+                result, error = execute_query(query)
+                if result:
+                    st.success("**✅ Token counts by model:**")
+                    st.dataframe(result, use_container_width=True)
+                    st.caption("💡 Different models use different tokenizers, resulting in different token counts for the same text.")
+                    st.code(query, language="sql")
+                elif error:
+                    st.error(f"Error: {error}")
+        
+        st.markdown("---")
+        
+        # Example 3: Token count for table data
+        show_example_card(
+            "Estimate Total Tokens for a Dataset",
+            "Calculate total token count across all rows before running AI functions",
+            3
+        )
+        
+        # Function selection for cost estimation
+        cost_function = st.selectbox(
+            "Select AI Function to estimate:",
+            ["AI_SENTIMENT", "AI_CLASSIFY", "AI_REDACT", "AI_EXTRACT"],
+            key="cost_function"
+        )
+        
+        # Credit costs per 1M tokens for each function
+        function_costs = {
+            "AI_SENTIMENT": 1.60,
+            "AI_CLASSIFY": 1.39,
+            "AI_REDACT": 0.63,
+            "AI_EXTRACT": 5.00
+        }
+        
+        st.caption(f"💰 {cost_function} costs {function_costs[cost_function]} credits per 1M tokens")
+        
+        if st.button("Calculate Dataset Tokens", key="dataset_tokens"):
+            with st.spinner(f"Calculating tokens for customer reviews using {cost_function}..."):
+                func_name = cost_function.lower()
+                query = f"""
+                SELECT 
+                    COUNT(*) as total_rows,
+                    SUM(AI_COUNT_TOKENS('{func_name}', review_text)) as total_tokens,
+                    AVG(AI_COUNT_TOKENS('{func_name}', review_text)) as avg_tokens_per_row,
+                    MAX(AI_COUNT_TOKENS('{func_name}', review_text)) as max_tokens
+                FROM AI_FUNCTIONS_PLAYGROUND.DEMO.CUSTOMER_REVIEWS
+                """
+                result, error = execute_query(query)
+                if result:
+                    col1, col2, col3, col4 = st.columns(4)
+                    with col1:
+                        st.metric("Total Rows", f"{result[0]['TOTAL_ROWS']:,}")
+                    with col2:
+                        st.metric("Total Tokens", f"{result[0]['TOTAL_TOKENS']:,}")
+                    with col3:
+                        st.metric("Avg Tokens/Row", f"{result[0]['AVG_TOKENS_PER_ROW']:.0f}")
+                    with col4:
+                        st.metric("Max Tokens", f"{result[0]['MAX_TOKENS']:,}")
+                    
+                    estimated_cost = result[0]['TOTAL_TOKENS'] / 1000000 * function_costs[cost_function]
+                    st.info(f"💰 **Estimated {cost_function} Cost:** {estimated_cost:.4f} credits")
+                    st.code(query, language="sql")
+                elif error:
+                    st.error(f"Error: {error}")
+    
+    # =========================================================================
+    # TAB 3: PROMPT
+    # =========================================================================
+    with tab3:
+        st.markdown("## 📝 PROMPT")
+        st.markdown("""
+        **PROMPT** constructs a structured object containing a template string and arguments. 
+        It's designed to efficiently format prompts that include files (images, documents) for AI functions.
+        
+        📖 [View Documentation](https://docs.snowflake.com/en/sql-reference/functions/prompt)
+        
+        **Key Benefits:**
+        - Efficiently handles multiple files in a single prompt
+        - Cleaner syntax for dynamic prompts
+        - Better performance when processing many rows with files
+        """)
+        
+        st.markdown("### Syntax")
+        st.code("""
+-- Basic usage with placeholders
+PROMPT('<template_string>', <expr_1>, <expr_2>, ...)
+
+-- Example output structure
+{
+  'template': 'Hello, {0}! Today is {1}.',
+  'args': ['Alice', 'Monday']
+}
+        """, language="sql")
+        
+        st.markdown("---")
+        
+        # Example 1: Basic PROMPT usage
+        show_example_card(
+            "Basic PROMPT Construction",
+            "Create a prompt object with template placeholders",
+            1
+        )
+        
+        name_input = st.text_input("Enter a name:", "Chef Marco", key="prompt_name")
+        day_input = st.selectbox("Select a day:", ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], key="prompt_day")
+        
+        if st.button("Create Prompt Object", key="create_prompt"):
+            with st.spinner("Creating prompt object..."):
+                query = f"""
+                SELECT PROMPT('Hello, {{0}}! Today is {{1}} and we have special menu items for you.', 
+                    '{escape_sql_string(name_input)}', 
+                    '{day_input}'
+                ) as prompt_object
+                """
+                result, error = execute_query(query)
+                if result:
+                    st.success("**✅ Prompt object created!**")
+                    st.json(result[0]['PROMPT_OBJECT'])
+                    st.code(query, language="sql")
+                elif error:
+                    st.error(f"Error: {error}")
+        
+        st.markdown("---")
+        
+        # Example 2: PROMPT with files
+        show_example_card(
+            "PROMPT with Image Files",
+            "Use PROMPT with TO_FILE to analyze multiple images efficiently",
+            2
+        )
+        
+        if images_result:
+            col1, col2, col3 = st.columns([2, 2, 1])
+            with col1:
+                image1 = st.selectbox("Select first image:", available_images, key="prompt_img1")
+            with col2:
+                image2 = st.selectbox("Select second image:", available_images, index=min(1, len(available_images)-1), key="prompt_img2")
+            with col3:
+                prompt_model_ex2 = st.selectbox("Model:", AI_COMPLETE_MODELS, index=AI_COMPLETE_MODELS.index("claude-sonnet-4-5"), key="prompt_model_ex2")
+            
+            # Show image previews
+            col1, col2 = st.columns(2)
+            with col1:
+                try:
+                    url1 = session.sql(f"SELECT GET_PRESIGNED_URL('@AI_FUNCTIONS_PLAYGROUND.DEMO.IMAGE_STAGE', '{image1}', 3600) as url").collect()[0]['URL']
+                    st.image(url1, caption=image1, width=150)
+                except Exception:
+                    pass
+            with col2:
+                try:
+                    url2 = session.sql(f"SELECT GET_PRESIGNED_URL('@AI_FUNCTIONS_PLAYGROUND.DEMO.IMAGE_STAGE', '{image2}', 3600) as url").collect()[0]['URL']
+                    st.image(url2, caption=image2, width=150)
+                except Exception:
+                    pass
+            
+            if st.button("Compare Images with PROMPT", key="prompt_compare"):
+                with st.spinner("Comparing images..."):
+                    query = f"""
+                    SELECT AI_COMPLETE(
+                        '{prompt_model_ex2}',
+                        PROMPT(
+                            'Compare these two food images: {{0}} and {{1}}. Which looks more appetizing and why? Answer in 2-3 sentences.',
+                            TO_FILE('@AI_FUNCTIONS_PLAYGROUND.DEMO.IMAGE_STAGE', '{image1}'),
+                            TO_FILE('@AI_FUNCTIONS_PLAYGROUND.DEMO.IMAGE_STAGE', '{image2}')
+                        )
+                    ) as comparison
+                    """
+                    result, error = execute_query(query)
+                    if result:
+                        st.success("**✅ Comparison complete!**")
+                        st.markdown("**AI Comparison:**")
+                        st.info(result[0]['COMPARISON'])
+                        st.code(query, language="sql")
+                    elif error:
+                        st.error(f"Error: {error}")
+        
+        st.markdown("---")
+        
+        # Example 3: PROMPT with table data
+        show_example_card(
+            "Dynamic Prompts from Table Data",
+            "Use PROMPT to create personalized responses from customer data",
+            3
+        )
+        
+        prompt_model_ex3 = st.selectbox("Model:", AI_COMPLETE_MODELS, index=AI_COMPLETE_MODELS.index("claude-sonnet-4-5"), key="prompt_model_ex3")
+        
+        if st.button("Generate Personalized Responses", key="prompt_table"):
+            with st.spinner("Generating personalized responses..."):
+                query = f"""
+                SELECT 
+                    customer_name,
+                    food_truck_name,
+                    AI_COMPLETE(
+                        '{prompt_model_ex3}',
+                        PROMPT(
+                            'Write a brief thank you note to {{0}} for visiting {{1}}. Be warm and friendly in 1-2 sentences.',
+                            customer_name,
+                            food_truck_name
+                        )
+                    ) as thank_you_note
+                FROM AI_FUNCTIONS_PLAYGROUND.DEMO.CUSTOMER_REVIEWS
+                WHERE rating >= 4
+                LIMIT 5
+                """
+                result, error = execute_query(query)
+                if result:
+                    st.success(f"**✅ Generated {len(result)} personalized responses:**")
+                    for row in result:
+                        with st.expander(f"📝 Thank you note for {row['CUSTOMER_NAME']}"):
+                            st.markdown(f"**Food Truck:** {row['FOOD_TRUCK_NAME']}")
+                            st.info(row['THANK_YOU_NOTE'])
+                    st.code(query, language="sql")
+                elif error:
+                    st.error(f"Error: {error}")
+    
+    # =========================================================================
+    # TAB 4: TRY_COMPLETE
+    # =========================================================================
+    with tab4:
+        st.markdown("## 🛡️ TRY_COMPLETE")
+        st.markdown("""
+        **TRY_COMPLETE** performs the same operation as COMPLETE but returns NULL instead of raising an error 
+        when the operation cannot be performed. Perfect for handling edge cases gracefully in batch operations.
+        
+        📖 [View Documentation](https://docs.snowflake.com/en/sql-reference/functions/try_complete)
+        
+        **When to Use TRY_COMPLETE:**
+        - Processing large datasets where some rows might fail
+        - Handling potentially problematic input gracefully
+        - Avoiding query failures from individual row errors
+        """)
+        
+        st.markdown("### Syntax")
+        st.code("""
+-- Same syntax as COMPLETE, but returns NULL on error
+SNOWFLAKE.CORTEX.TRY_COMPLETE( '<model>', '<prompt_or_history>' [, <options>] )
+        """, language="sql")
+        
+        st.markdown("---")
+        
+        # Example 1: Basic TRY_COMPLETE
+        show_example_card(
+            "Basic TRY_COMPLETE Usage",
+            "Generate completions that return NULL on failure instead of errors",
+            1
+        )
+        
+        try_model = st.selectbox(
+            "Select model:",
+            AI_COMPLETE_MODELS,
+            index=AI_COMPLETE_MODELS.index("claude-sonnet-4-5"),
+            key="try_model"
+        )
+        
+        try_prompt = st.text_area(
+            "Enter prompt:",
+            "Describe the perfect street food experience in one paragraph.",
+            key="try_prompt"
+        )
+        
+        if st.button("Run TRY_COMPLETE", key="run_try"):
+            with st.spinner("Generating completion..."):
+                escaped_prompt = escape_sql_string(try_prompt)
+                query = f"""
+                SELECT SNOWFLAKE.CORTEX.TRY_COMPLETE('{try_model}', '{escaped_prompt}') as completion
+                """
+                result, error = execute_query(query)
+                if result:
+                    if result[0]['COMPLETION']:
+                        st.success("**✅ Completion generated!**")
+                        st.markdown("**Response:**")
+                        st.info(result[0]['COMPLETION'])
+                    else:
+                        st.warning("**⚠️ TRY_COMPLETE returned NULL** - the operation could not be completed")
+                    st.code(query, language="sql")
+                elif error:
+                    st.error(f"Error: {error}")
+        
+        st.markdown("---")
+        
+        # Example 2: TRY_COMPLETE with options
+        show_example_card(
+            "TRY_COMPLETE with Options",
+            "Control temperature and max tokens while handling errors gracefully",
+            2
+        )
+        
+        try_model_ex2 = st.selectbox(
+            "Select model:",
+            AI_COMPLETE_MODELS,
+            index=AI_COMPLETE_MODELS.index("claude-sonnet-4-5"),
+            key="try_model_ex2"
+        )
+        
+        col1, col2 = st.columns(2)
+        with col1:
+            temperature = st.slider("Temperature:", 0.0, 1.0, 0.7, key="try_temp")
+        with col2:
+            max_tokens = st.slider("Max Tokens:", 10, 500, 100, key="try_tokens")
+        
+        if st.button("Run with Options", key="run_try_options"):
+            with st.spinner("Generating completion with options..."):
+                query = f"""
+                SELECT SNOWFLAKE.CORTEX.TRY_COMPLETE(
+                    '{try_model_ex2}',
+                    [
+                        {{'role': 'user', 'content': 'Write a creative food truck slogan in 10 words or less.'}}
+                    ],
+                    {{
+                        'temperature': {temperature},
+                        'max_tokens': {max_tokens}
+                    }}
+                ) as completion
+                """
+                result, error = execute_query(query)
+                if result:
+                    completion = result[0]['COMPLETION']
+                    if completion:
+                        # Parse JSON response
+                        try:
+                            completion_json = json.loads(completion)
+                            st.success("**✅ Completion generated!**")
+                            st.markdown("**Response:**")
+                            if 'choices' in completion_json and len(completion_json['choices']) > 0:
+                                st.info(completion_json['choices'][0].get('messages', completion))
+                            else:
+                                st.info(completion)
+                            
+                            # Show usage stats
+                            if 'usage' in completion_json:
+                                col1, col2, col3 = st.columns(3)
+                                with col1:
+                                    st.metric("Prompt Tokens", completion_json['usage'].get('prompt_tokens', 'N/A'))
+                                with col2:
+                                    st.metric("Completion Tokens", completion_json['usage'].get('completion_tokens', 'N/A'))
+                                with col3:
+                                    st.metric("Total Tokens", completion_json['usage'].get('total_tokens', 'N/A'))
+                        except json.JSONDecodeError:
+                            st.info(completion)
+                    else:
+                        st.warning("**⚠️ TRY_COMPLETE returned NULL**")
+                    st.code(query, language="sql")
+                elif error:
+                    st.error(f"Error: {error}")
+        
+        st.markdown("---")
+        
+        # Example 3: Batch processing with TRY_COMPLETE
+        show_example_card(
+            "Batch Processing with Error Handling",
+            "Process multiple rows safely - failures don't stop the entire query",
+            3
+        )
+        
+        st.markdown("""
+        **💡 Use Case:** When processing thousands of rows, TRY_COMPLETE ensures that one problematic row 
+        doesn't cause the entire query to fail.
+        """)
+        
+        try_model_ex3 = st.selectbox(
+            "Select model:",
+            AI_COMPLETE_MODELS,
+            index=AI_COMPLETE_MODELS.index("claude-sonnet-4-5"),
+            key="try_model_ex3"
+        )
+        
+        if st.button("Process Reviews with TRY_COMPLETE", key="batch_try"):
+            with st.spinner("Processing reviews..."):
+                query = f"""
+                SELECT 
+                    review_id,
+                    customer_name,
+                    SNOWFLAKE.CORTEX.TRY_COMPLETE(
+                        '{try_model_ex3}', 
+                        'Summarize this review in 5 words: ' || review_text
+                    ) as summary,
+                    CASE 
+                        WHEN SNOWFLAKE.CORTEX.TRY_COMPLETE('{try_model_ex3}', 'Summarize: ' || review_text) IS NULL 
+                        THEN 'Failed'
+                        ELSE 'Success'
+                    END as status
+                FROM AI_FUNCTIONS_PLAYGROUND.DEMO.CUSTOMER_REVIEWS
+                LIMIT 5
+                """
+                result, error = execute_query(query)
+                if result:
+                    st.success(f"**✅ Processed {len(result)} reviews:**")
+                    
+                    # Count successes and failures
+                    success_count = sum(1 for r in result if r['STATUS'] == 'Success')
+                    fail_count = len(result) - success_count
+                    
+                    col1, col2 = st.columns(2)
+                    with col1:
+                        st.metric("Successful", success_count, delta_color="normal")
+                    with col2:
+                        st.metric("Failed (NULL)", fail_count, delta_color="inverse" if fail_count > 0 else "off")
+                    
+                    st.dataframe(result, use_container_width=True)
+                    st.code(query, language="sql")
+                elif error:
+                    st.error(f"Error: {error}")
+        
+        st.markdown("---")
+        
+        st.markdown("""
+        ### 🔄 COMPLETE vs TRY_COMPLETE
+        
+        | Aspect | COMPLETE | TRY_COMPLETE |
+        |--------|----------|--------------|
+        | On Error | Raises exception | Returns NULL |
+        | Best For | Single queries | Batch processing |
+        | Failure Handling | Stops query | Continues processing |
+        | Use Case | Interactive | ETL/Data pipelines |
+        """)
+
+# =============================================================================
+# PAGE: PRICING CALCULATOR
+# =============================================================================
+
+def page_pricing_calculator():
+    show_header()
+    
+    st.title("💰 Pricing Calculator")
+    
+    st.markdown("""
+    Estimate your Snowflake Cortex AI Functions costs based on your usage patterns.
+    Build a comprehensive estimate by adding multiple functions to your cost summary.
+    
+    ⚠️ **Disclaimer:** This calculator provides estimates only. Always refer to the official 
+    **[Snowflake Credit Consumption Table (Table 6a)](https://www.snowflake.com/legal-files/CreditConsumptionTable.pdf)** 
+    for accurate and current pricing information.
+    """)
+    
+    st.markdown("---")
+    
+    # Initialize session state for saved estimates
+    if 'saved_estimates' not in st.session_state:
+        st.session_state.saved_estimates = []
+    
+    # Pricing data - credits per 1M tokens
+    # For AI_COMPLETE: separate input/output rates
+    # For other functions: single rate applied to total tokens
+    PRICING_DATA = {
+        "AI_COMPLETE": {
+            "claude-3-5-sonnet": {"input": 1.50, "output": 7.50, "separate_rates": True},
+            "claude-3-7-sonnet": {"input": 1.50, "output": 7.50, "separate_rates": True},
+            "claude-4-sonnet": {"input": 1.50, "output": 7.50, "separate_rates": True},
+            "claude-4-opus": {"input": 7.50, "output": 37.50, "separate_rates": True},
+            "claude-haiku-4-5": {"input": 0.55, "output": 2.75, "separate_rates": True},
+            "claude-sonnet-4-5": {"input": 1.65, "output": 8.25, "separate_rates": True},
+            "deepseek-r1": {"input": 0.68, "output": 2.70, "separate_rates": True},
+            "llama3.1-405b": {"input": 1.20, "output": 1.20, "separate_rates": True},
+            "llama3.1-70b": {"input": 0.36, "output": 0.36, "separate_rates": True},
+            "llama3.1-8b": {"input": 0.11, "output": 0.11, "separate_rates": True},
+            "llama3.3-70b": {"input": 0.36, "output": 0.36, "separate_rates": True},
+            "llama4-maverick": {"input": 0.12, "output": 0.49, "separate_rates": True},
+            "llama4-scout": {"input": 0.09, "output": 0.33, "separate_rates": True},
+            "mistral-large2": {"input": 1.00, "output": 3.00, "separate_rates": True},
+            "mistral-7b": {"input": 0.08, "output": 0.10, "separate_rates": True},
+            "mixtral-8x7b": {"input": 0.23, "output": 0.35, "separate_rates": True},
+            "openai-gpt-4.1": {"input": 1.00, "output": 4.00, "separate_rates": True},
+            "openai-gpt-5": {"input": 0.69, "output": 5.50, "separate_rates": True},
+            "openai-gpt-5-chat": {"input": 0.63, "output": 5.00, "separate_rates": True},
+            "openai-gpt-5-mini": {"input": 0.14, "output": 1.10, "separate_rates": True},
+            "openai-gpt-5-nano": {"input": 0.03, "output": 0.22, "separate_rates": True},
+            "openai-gpt-oss-120b": {"input": 0.08, "output": 0.30, "separate_rates": True},
+            "openai-gpt-oss-20b": {"input": 0.04, "output": 0.15, "separate_rates": True},
+            "openai-o4-mini": {"input": 0.55, "output": 2.20, "separate_rates": True},
+            "pixtral-large": {"input": 1.00, "output": 3.00, "separate_rates": True},
+            "snowflake-arctic": {"input": 0.84, "output": 0.84, "separate_rates": True},
+            "snowflake-llama-3.1-405b": {"input": 0.96, "output": 0.96, "separate_rates": True},
+            "snowflake-llama-3.3-70b": {"input": 0.29, "output": 0.29, "separate_rates": True},
+        },
+        "AI_EMBED": {
+            "snowflake-arctic-embed-l-v2.0": {"rate": 0.05, "separate_rates": False},
+            "voyage-multimodal-3 (image)": {"rate": 0.06, "separate_rates": False},
+            "multilingual-e5-large": {"rate": 0.05, "separate_rates": False},
+            "nv-embed-qa-4": {"rate": 0.05, "separate_rates": False},
+            "voyage-multilingual-2": {"rate": 0.07, "separate_rates": False},
+            "e5-base-v2": {"rate": 0.03, "separate_rates": False},
+            "snowflake-arctic-embed-m": {"rate": 0.03, "separate_rates": False},
+            "snowflake-arctic-embed-m-v1.5": {"rate": 0.03, "separate_rates": False},
+        },
+        "AI_SIMILARITY": {
+            "snowflake-arctic-embed-l-v2.0": {"rate": 0.05, "separate_rates": False},
+            "voyage-multimodal-3 (image)": {"rate": 0.06, "separate_rates": False},
+            "multilingual-e5-large": {"rate": 0.05, "separate_rates": False},
+            "nv-embed-qa-4": {"rate": 0.05, "separate_rates": False},
+            "voyage-multilingual-2": {"rate": 0.07, "separate_rates": False},
+            "e5-base-v2": {"rate": 0.03, "separate_rates": False},
+            "snowflake-arctic-embed-m": {"rate": 0.03, "separate_rates": False},
+            "snowflake-arctic-embed-m-v1.5": {"rate": 0.03, "separate_rates": False},
+        },
+        "AI_SENTIMENT": {"default": {"rate": 1.60, "separate_rates": False}},
+        "AI_AGG": {"default": {"rate": 1.60, "separate_rates": False}},
+        "AI_CLASSIFY": {"default": {"rate": 1.39, "separate_rates": False}},
+        "AI_EXTRACT": {"arctic-extract": {"rate": 5.00, "separate_rates": False}},
+        "AI_FILTER": {"default": {"rate": 1.39, "separate_rates": False}},
+        "AI_REDACT": {"default": {"rate": 0.63, "separate_rates": False}},
+        "AI_SUMMARIZE_AGG": {"default": {"rate": 1.60, "separate_rates": False}},
+        "AI_TRANSCRIBE": {"default": {"rate": 1.30, "separate_rates": False}},
+        "AI_TRANSLATE": {"default": {"rate": 1.50, "separate_rates": False}},
+    }
+    
+    # Initialize session state for tracking function/model changes
+    if 'prev_pricing_function' not in st.session_state:
+        st.session_state.prev_pricing_function = None
+    if 'prev_pricing_model' not in st.session_state:
+        st.session_state.prev_pricing_model = None
+    
+    # Input section
+    col1, col2 = st.columns([1, 2])
+    
+    with col1:
+        st.markdown("### ⚙️ Configuration")
+        
+        # Credit price
+        credit_price = st.number_input(
+            "💵 Price per Credit (USD)",
+            min_value=0.01,
+            max_value=100.0,
+            value=3.00,
+            step=0.10,
+            help="Enter your Snowflake credit price. Standard is around $2-3."
+        )
+        
+        # Function selection
+        selected_function = st.selectbox(
+            "📋 Select AI Function",
+            list(PRICING_DATA.keys()),
+            key="pricing_function"
+        )
+        
+        # Model selection (if applicable)
+        models = list(PRICING_DATA[selected_function].keys())
+        if len(models) > 1 or models[0] != "default":
+            selected_model = st.selectbox(
+                "🤖 Select Model",
+                models,
+                key="pricing_model"
+            )
+        else:
+            selected_model = "default"
+        
+        # Update estimate name when function or model changes
+        if (st.session_state.prev_pricing_function != selected_function or 
+            st.session_state.prev_pricing_model != selected_model):
+            # Generate new estimate name based on current selection
+            new_name = f"{selected_function}" + (f" - {selected_model}" if selected_model != "default" else "")
+            st.session_state.estimate_name = new_name
+            st.session_state.prev_pricing_function = selected_function
+            st.session_state.prev_pricing_model = selected_model
+        
+        # Get pricing for selected model
+        model_pricing = PRICING_DATA[selected_function][selected_model]
+        is_ai_complete = model_pricing.get('separate_rates', False)
+        
+        st.markdown("---")
+        
+        # Display current pricing
+        st.markdown("### 📊 Current Pricing")
+        st.markdown(f"**Function:** {selected_function}")
+        if selected_model != "default":
+            st.markdown(f"**Model:** {selected_model}")
+        
+        if is_ai_complete:
+            st.markdown(f"**Input:** {model_pricing['input']} credits/1M tokens")
+            st.markdown(f"**Output:** {model_pricing['output']} credits/1M tokens")
+        else:
+            st.markdown(f"**Rate:** {model_pricing['rate']} credits/1M tokens")
+            st.caption("Applied to total tokens (input + output)")
+        
+        # AI_SIMILARITY disclaimer
+        if selected_function == "AI_SIMILARITY":
+            st.info("ℹ️ **Note:** AI_SIMILARITY is priced using AI_EMBED model rates, as it uses embeddings internally to calculate similarity.")
+    
+    with col2:
+        st.markdown("### 📈 Usage Parameters")
+        
+        col2a, col2b = st.columns(2)
+        
+        with col2a:
+            input_tokens_per_row = st.number_input(
+                "Input tokens per row",
+                min_value=1,
+                max_value=100000,
+                value=100,
+                step=10,
+                help="Average number of input tokens per row"
+            )
+            
+            frequency = st.selectbox(
+                "Frequency",
+                ["Daily", "Weekly", "Monthly", "One-time"],
+                key="frequency"
+            )
+        
+        with col2b:
+            # Default output tokens to 20% of input
+            default_output = int(input_tokens_per_row * 0.2)
+            
+            output_tokens_per_row = st.number_input(
+                "Output tokens per row",
+                min_value=0,
+                max_value=100000,
+                value=default_output,
+                step=10,
+                help="Average output tokens per row (default: ~20% of input tokens)"
+            )
+            
+            # Dynamic label for rows based on frequency
+            rows_label = {
+                "Daily": "Rows per day",
+                "Weekly": "Rows per week", 
+                "Monthly": "Rows per month",
+                "One-time": "Total rows"
+            }
+            
+            rows_per_period = st.number_input(
+                rows_label[frequency],
+                min_value=1,
+                max_value=100000000,
+                value=100000,
+                step=1000,
+                help=f"Number of rows to process {frequency.lower()}"
+            )
+        
+        st.markdown("---")
+        
+        # Calculate costs per period
+        total_input_tokens_per_period = input_tokens_per_row * rows_per_period
+        total_output_tokens_per_period = output_tokens_per_row * rows_per_period
+        total_tokens_per_period = total_input_tokens_per_period + total_output_tokens_per_period
+        
+        # Credits calculation - different logic for AI_COMPLETE vs other functions
+        if is_ai_complete:
+            # AI_COMPLETE: separate rates for input and output
+            input_credits_per_period = (total_input_tokens_per_period / 1_000_000) * model_pricing['input']
+            output_credits_per_period = (total_output_tokens_per_period / 1_000_000) * model_pricing['output']
+            total_credits_per_period = input_credits_per_period + output_credits_per_period
+        else:
+            # Other functions: single rate for total tokens
+            total_credits_per_period = (total_tokens_per_period / 1_000_000) * model_pricing['rate']
+            input_credits_per_period = (total_input_tokens_per_period / 1_000_000) * model_pricing['rate']
+            output_credits_per_period = (total_output_tokens_per_period / 1_000_000) * model_pricing['rate']
+        
+        # Cost calculation per period
+        token_cost_per_period = total_credits_per_period * credit_price
+        
+        # Monthly calculations based on frequency
+        if frequency == "Daily":
+            token_cost_per_month = token_cost_per_period * 30
+            total_credits_per_month = total_credits_per_period * 30
+        elif frequency == "Weekly":
+            token_cost_per_month = token_cost_per_period * 4.33  # Average weeks per month
+            total_credits_per_month = total_credits_per_period * 4.33
+        elif frequency == "Monthly":
+            token_cost_per_month = token_cost_per_period
+            total_credits_per_month = total_credits_per_period
+        else:  # One-time
+            token_cost_per_month = token_cost_per_period
+            total_credits_per_month = total_credits_per_period
+        
+        # Period label for display
+        period_label = {
+            "Daily": "Day",
+            "Weekly": "Week",
+            "Monthly": "Month",
+            "One-time": "Total"
+        }[frequency]
+        
+        # Display results
+        st.markdown("### 💵 Cost Estimate")
+        
+        col3a, col3b, col3c, col3d = st.columns(4)
+        
+        with col3a:
+            st.metric(f"Input Tokens/{period_label}", f"{total_input_tokens_per_period:,.0f}")
+        with col3b:
+            st.metric(f"Output Tokens/{period_label}", f"{total_output_tokens_per_period:,.0f}")
+        with col3c:
+            st.metric(f"Credits/{period_label}", f"{total_credits_per_period:,.2f}")
+        with col3d:
+            st.metric(f"{period_label} Cost", f"${token_cost_per_period:,.2f}")
+        
+        st.markdown("---")
+        
+        # Monthly summary
+        st.markdown("### 📅 Monthly Summary")
+        
+        col4a, col4b = st.columns(2)
+        
+        with col4a:
+            st.metric("Total Credits/Month", f"{total_credits_per_month:,.2f}")
+        with col4b:
+            st.metric("**Total Monthly Cost**", f"${token_cost_per_month:,.2f}", 
+                     delta=f"{frequency}" if frequency == "One-time" else None)
+    
+    st.markdown("---")
+    
+    # Save estimate section
+    st.markdown("### 💾 Save This Estimate")
+    
+    col_save1, col_save2 = st.columns([3, 1])
+    
+    # Initialize estimate_name if not exists
+    if 'estimate_name' not in st.session_state:
+        st.session_state.estimate_name = f"{selected_function}" + (f" - {selected_model}" if selected_model != "default" else "")
+    
+    with col_save1:
+        estimate_name = st.text_input(
+            "Estimate Name (optional)",
+            key="estimate_name",
+            help="Give this estimate a descriptive name"
+        )
+    
+    with col_save2:
+        st.write("")  # Spacer
+        st.write("")  # Spacer
+        if st.button("➕ Save Estimate", key="save_estimate", type="primary"):
+            # Create estimate record
+            estimate = {
+                "name": estimate_name,
+                "function": selected_function,
+                "model": selected_model if selected_model != "default" else "N/A",
+                "input_tokens_row": input_tokens_per_row,
+                "output_tokens_row": output_tokens_per_row,
+                "rows_per_period": rows_per_period,
+                "frequency": frequency,
+                "credits_per_month": total_credits_per_month,
+                "cost_per_month": token_cost_per_month,
+                "credit_price": credit_price
+            }
+            st.session_state.saved_estimates.append(estimate)
+            st.success(f"✅ Saved: {estimate_name}")
+            st.rerun()
+    
+    # Display saved estimates
+    if st.session_state.saved_estimates:
+        st.markdown("---")
+        st.markdown("### 📊 Saved Estimates Summary")
+        
+        # Calculate totals
+        total_monthly_credits = sum(e['credits_per_month'] for e in st.session_state.saved_estimates)
+        total_monthly_cost = sum(e['cost_per_month'] for e in st.session_state.saved_estimates)
+        
+        # Summary metrics
+        col_sum1, col_sum2, col_sum3 = st.columns(3)
+        with col_sum1:
+            st.metric("Saved Estimates", len(st.session_state.saved_estimates))
+        with col_sum2:
+            st.metric("Total Monthly Credits", f"{total_monthly_credits:,.2f}")
+        with col_sum3:
+            st.metric("**Total Monthly Cost**", f"${total_monthly_cost:,.2f}")
+        
+        # Detailed table
+        st.markdown("#### Estimate Details")
+        
+        estimate_table = []
+        for i, est in enumerate(st.session_state.saved_estimates):
+            # Handle both old (rows_per_day) and new (rows_per_period) field names for backwards compatibility
+            rows_value = est.get('rows_per_period', est.get('rows_per_day', 0))
+            estimate_table.append({
+                "#": i + 1,
+                "Name": est['name'],
+                "Function": est['function'],
+                "Model": est['model'],
+                "Input/Row": f"{est['input_tokens_row']:,}",
+                "Output/Row": f"{est['output_tokens_row']:,}",
+                "Rows": f"{rows_value:,}",
+                "Frequency": est['frequency'],
+                "Credits/Mo": f"{est['credits_per_month']:,.2f}",
+                "Cost/Mo": f"${est['cost_per_month']:,.2f}"
+            })
+        
+        st.dataframe(estimate_table, use_container_width=True, hide_index=True)
+        
+        # Generate CSV data for download
+        csv_header = "Name,Function,Model,Input Tokens/Row,Output Tokens/Row,Rows,Frequency,Credits/Month,Cost/Month,Credit Price\n"
+        csv_rows = []
+        for est in st.session_state.saved_estimates:
+            rows_value = est.get('rows_per_period', est.get('rows_per_day', 0))
+            csv_rows.append(
+                f'"{est["name"]}","{est["function"]}","{est["model"]}",{est["input_tokens_row"]},{est["output_tokens_row"]},{rows_value},"{est["frequency"]}",{est["credits_per_month"]:.4f},{est["cost_per_month"]:.2f},{est["credit_price"]}'
+            )
+        
+        # Add totals row
+        csv_rows.append(f'"TOTAL","","","","","","",{total_monthly_credits:.4f},{total_monthly_cost:.2f},""')
+        csv_data = csv_header + "\n".join(csv_rows)
+        
+        # Download and Clear buttons
+        col_btn1, col_btn2, col_btn3, col_btn4 = st.columns([1.5, 1, 1, 1.5])
+        with col_btn2:
+            st.download_button(
+                label="📥 Download CSV",
+                data=csv_data,
+                file_name="cortex_ai_cost_estimate.csv",
+                mime="text/csv",
+                key="download_csv"
+            )
+        with col_btn3:
+            if st.button("🗑️ Clear All", key="clear_estimates"):
+                st.session_state.saved_estimates = []
+                st.rerun()
+    
+    st.markdown("---")
+    
+    # Tips section
+    st.markdown("""
+    ### 💡 Cost Optimization Tips
+    
+    1. **Choose the right model:** Smaller models (llama3.1-8b, mistral-7b) are much cheaper for simple tasks
+    2. **Optimize prompts:** Shorter, focused prompts reduce input token costs
+    3. **Batch processing:** Process multiple rows in a single query for efficiency
+    4. **Use task-specific functions:** AI_SENTIMENT, AI_CLASSIFY are often cheaper than AI_COMPLETE for specific tasks
+    5. **Pre-compute embeddings:** Store AI_EMBED results to avoid recomputing
+    6. **Filter first:** Apply WHERE clauses before AI functions to reduce rows processed
+    """)
+
+# =============================================================================
 # MAIN APP ROUTING
 # =============================================================================
 
@@ -3424,6 +4859,8 @@ def main():
         page_ai_classify()
     elif current_page == "ai_filter":
         page_ai_filter()
+    elif current_page == "ai_embed":
+        page_ai_embed()
     elif current_page == "ai_similarity":
         page_ai_similarity()
     elif current_page == "ai_redact":
@@ -3436,6 +4873,10 @@ def main():
         page_ai_summarize_agg()
     elif current_page == "ai_agg":
         page_ai_agg()
+    elif current_page == "helper_functions":
+        page_helper_functions()
+    elif current_page == "pricing_calculator":
+        page_pricing_calculator()
     
     # Footer
     st.markdown("---")
@@ -3448,7 +4889,7 @@ def main():
             Built with Snowflake Cortex AI | Powered by Streamlit in Snowflake
         </p>
         <p style='color: #64748b; font-size: 12px; margin-top: 8px;'>
-            🍔 Tasty Bytes Demo Data | 12 Cortex AI Functions Showcased
+            🍔 Tasty Bytes Demo Data | 13 Cortex AI Functions + 4 Helper Functions + Pricing Calculator
         </p>
     </div>
     """, unsafe_allow_html=True)

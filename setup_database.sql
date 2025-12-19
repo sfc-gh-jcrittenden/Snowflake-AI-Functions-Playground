@@ -2,13 +2,26 @@
 -- Snowflake Cortex AI Functions Playground - Database Setup Script
 -- ============================================================================
 -- This script creates the AI_FUNCTIONS_PLAYGROUND database with all necessary tables,
--- stages, and sample data for the Tasty Bytes themed demonstration.
+-- stages, sample data, and deploys the Streamlit app directly from Git!
+-- 
+-- What this script does:
+-- 1. Creates warehouse, database, and schema
+-- 2. Sets up Git integration to pull from the public repository
+-- 3. Creates internal stages and loads sample files from Git
+-- 4. Creates demo tables with Tasty Bytes themed data
+-- 5. Deploys the Streamlit app directly from the Git repository
+--
+-- Repository: https://github.com/sfc-gh-jcrittenden/Snowflake-AI-Functions-Playground
 -- ============================================================================
 
--- Use SYSADMIN role (or change to a custom role of your choosing)
+-- ============================================================================
+-- STEP 1: CREATE WAREHOUSE, DATABASE, AND SCHEMA (SYSADMIN)
+-- ============================================================================
+
+-- Use SYSADMIN role for database and warehouse creation
 USE ROLE SYSADMIN;
 
--- Create warehouse for the demo (X-SMALL Gen2)
+-- Create warehouse for the demo (X-SMALL)
 CREATE OR REPLACE WAREHOUSE AI_FUNCTIONS_PLAYGROUND_WH
     WAREHOUSE_SIZE = 'X-SMALL'
     WAREHOUSE_TYPE = 'STANDARD'
@@ -25,7 +38,41 @@ CREATE SCHEMA IF NOT EXISTS DEMO;
 USE SCHEMA DEMO;
 
 -- ============================================================================
--- CREATE INTERNAL STAGES FOR MEDIA FILES
+-- STEP 2: CREATE GIT API INTEGRATION (ACCOUNTADMIN REQUIRED)
+-- ============================================================================
+
+-- Switch to ACCOUNTADMIN - required for creating API integrations
+USE ROLE ACCOUNTADMIN;
+
+-- Create API Integration for GitHub (public repository access)
+CREATE OR REPLACE API INTEGRATION git_api_integration_ai_playground
+    API_PROVIDER = git_https_api
+    API_ALLOWED_PREFIXES = ('https://github.com/sfc-gh-jcrittenden/')
+    ENABLED = TRUE
+    COMMENT = 'Git API integration for AI Functions Playground repository';
+
+-- Grant usage on the integration to SYSADMIN
+GRANT USAGE ON INTEGRATION git_api_integration_ai_playground TO ROLE SYSADMIN;
+
+-- ============================================================================
+-- STEP 2b: CREATE GIT REPOSITORY (SYSADMIN)
+-- ============================================================================
+
+-- Switch back to SYSADMIN for all remaining setup
+USE ROLE SYSADMIN;
+USE DATABASE AI_FUNCTIONS_PLAYGROUND;
+USE SCHEMA DEMO;
+
+-- Create Git repository integration for the public demo repository
+CREATE OR REPLACE GIT REPOSITORY AI_FUNCTIONS_PLAYGROUND_REPO
+    API_INTEGRATION = git_api_integration_ai_playground
+    ORIGIN = 'https://github.com/sfc-gh-jcrittenden/Snowflake-AI-Functions-Playground.git';
+
+-- Fetch the latest from the repository
+ALTER GIT REPOSITORY AI_FUNCTIONS_PLAYGROUND_REPO FETCH;
+
+-- ============================================================================
+-- STEP 3: CREATE INTERNAL STAGES FOR MEDIA FILES
 -- ============================================================================
 
 -- Stage for audio files (transcription demos)
@@ -47,6 +94,46 @@ CREATE OR REPLACE STAGE SUPPLIER_DOCUMENTS_STAGE
 CREATE OR REPLACE STAGE IMAGE_STAGE
     ENCRYPTION = (TYPE = 'SNOWFLAKE_SSE')
     DIRECTORY = (ENABLE = TRUE);
+
+-- ============================================================================
+-- STEP 4: COPY SAMPLE FILES FROM GIT REPOSITORY TO INTERNAL STAGES
+-- ============================================================================
+
+-- Copy audio files (for AI_TRANSCRIBE demos)
+COPY FILES
+INTO @AUDIO_STAGE
+FROM @AI_FUNCTIONS_PLAYGROUND_REPO/branches/main/sample_files/audio/;
+
+-- Copy document files (for AI_PARSE_DOCUMENT demos)
+COPY FILES
+INTO @DOCUMENT_STAGE
+FROM @AI_FUNCTIONS_PLAYGROUND_REPO/branches/main/sample_files/documents/;
+
+-- Copy image files (for AI_CLASSIFY and AI_COMPLETE image demos)
+COPY FILES
+INTO @IMAGE_STAGE
+FROM @AI_FUNCTIONS_PLAYGROUND_REPO/branches/main/sample_files/images/;
+
+-- Copy supplier invoice documents (for AI_EXTRACT demos)
+-- Note: folder name has spaces, so we use quotes
+COPY FILES
+INTO @SUPPLIER_DOCUMENTS_STAGE
+FROM @AI_FUNCTIONS_PLAYGROUND_REPO/branches/main/sample_files/supplier\ invoice\ documents/;
+
+-- Refresh all stage directories to update metadata
+ALTER STAGE AUDIO_STAGE REFRESH;
+ALTER STAGE DOCUMENT_STAGE REFRESH;
+ALTER STAGE IMAGE_STAGE REFRESH;
+ALTER STAGE SUPPLIER_DOCUMENTS_STAGE REFRESH;
+
+-- Verify files were copied
+SELECT 'AUDIO_STAGE' as stage_name, COUNT(*) as file_count FROM DIRECTORY(@AUDIO_STAGE)
+UNION ALL
+SELECT 'DOCUMENT_STAGE', COUNT(*) FROM DIRECTORY(@DOCUMENT_STAGE)
+UNION ALL
+SELECT 'IMAGE_STAGE', COUNT(*) FROM DIRECTORY(@IMAGE_STAGE)
+UNION ALL
+SELECT 'SUPPLIER_DOCUMENTS_STAGE', COUNT(*) FROM DIRECTORY(@SUPPLIER_DOCUMENTS_STAGE);
 
 -- ============================================================================
 -- CREATE TABLES FOR STRUCTURED DATA
@@ -365,14 +452,21 @@ SELECT COUNT(*) as chunked_docs_count FROM PARSE_DOC_CHUNKED_TEXT;
 -- Verify supplier invoice details table
 SELECT COUNT(*) as invoice_count FROM SUPPLIER_INVOICE_DETAILS;
 
--- List all stages
+-- List all stages and verify file counts
 SHOW STAGES;
 
--- ============================================================================
--- SAMPLE FILE INSTRUCTIONS
--- ============================================================================
+-- Detailed file listing per stage
+SELECT 'Files loaded from Git Repository:' as status;
+SELECT * FROM DIRECTORY(@AUDIO_STAGE);
+SELECT * FROM DIRECTORY(@DOCUMENT_STAGE);
+SELECT * FROM DIRECTORY(@IMAGE_STAGE);
+SELECT * FROM DIRECTORY(@SUPPLIER_DOCUMENTS_STAGE);
 
--- After running this script, you will need to manually upload sample files:
+-- ============================================================================
+-- OPTIONAL: MANUAL FILE UPLOAD INSTRUCTIONS
+-- ============================================================================
+-- Sample files are automatically loaded from the Git repository.
+-- If you need to add additional files manually, you can use:
 -- 
 -- Option 1: Using Snowsight UI (Manual Upload)
 -- Navigate to Data > Databases > AI_FUNCTIONS_PLAYGROUND > DEMO > Stages
@@ -380,21 +474,35 @@ SHOW STAGES;
 -- Documentation: https://docs.snowflake.com/en/user-guide/data-load-local-file-system-stage-ui
 --
 -- Option 2: Using Snowflake CLI (PUT command)
--- 1. AUDIO FILES (for AI_TRANSCRIBE examples):
---    PUT file:///path/to/audio.wav @AUDIO_STAGE AUTO_COMPRESS=FALSE;
---
--- 2. DOCUMENT FILES (for AI_PARSE_DOCUMENT examples):
---    PUT file:///path/to/document.pdf @DOCUMENT_STAGE AUTO_COMPRESS=FALSE;
---
--- 3. SUPPLIER INVOICE FILES (for AI_EXTRACT examples):
---    PUT file://supplier_invoice_*.pdf @SUPPLIER_DOCUMENTS_STAGE AUTO_COMPRESS=FALSE;
---
--- 4. IMAGE FILES (for AI_CLASSIFY and AI_COMPLETE image examples):
---    PUT file:///path/to/image.jpg @IMAGE_STAGE AUTO_COMPRESS=FALSE;
+-- PUT file:///path/to/your/file @STAGE_NAME AUTO_COMPRESS=FALSE;
+
+-- ============================================================================
+-- STEP 5: CREATE STREAMLIT APP FROM GIT REPOSITORY
+-- ============================================================================
+-- This creates the Streamlit app directly from the Git repository
+-- The app will be available in the AI_FUNCTIONS_PLAYGROUND database
+
+-- Drop existing app if it exists (for clean reinstall)
+DROP STREAMLIT IF EXISTS AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_APP;
+
+-- Create the Streamlit app from Git repository
+CREATE STREAMLIT AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_APP
+    ROOT_LOCATION = '@AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_REPO/branches/main/github_release'
+    MAIN_FILE = 'app.py'
+    QUERY_WAREHOUSE = AI_FUNCTIONS_PLAYGROUND_WH
+    COMMENT = 'Snowflake Cortex AI Functions Playground - Interactive demo showcasing 13 AI functions + 4 helper functions';
+
+-- Grant access to the Streamlit app
+GRANT USAGE ON STREAMLIT AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_APP TO ROLE PUBLIC;
+
+-- Show the Streamlit app URL
+SHOW STREAMLITS LIKE 'AI_FUNCTIONS_PLAYGROUND_APP' IN SCHEMA AI_FUNCTIONS_PLAYGROUND.DEMO;
+
+SELECT 'Streamlit app created! Access it via Snowsight > Streamlit or run: SHOW STREAMLITS;' as status;
 
 -- ============================================================================
 -- END OF SETUP SCRIPT
 -- ============================================================================
 
-SELECT 'Database setup completed successfully!' as status;
+SELECT 'Database setup completed successfully! Sample files loaded from Git repository. Streamlit app deployed.' as status;
 
