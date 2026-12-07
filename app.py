@@ -6111,6 +6111,15 @@ def experiment_error(experiment_name):
         return None
 
 @st.cache_data(ttl=60, show_spinner=False)
+def experiment_frontier(experiment_name):
+    """Runs on the cost/quality Pareto frontier, from DESCRIBE EXPERIMENT's summary (pareto_frontier_runs)"""
+    rows = show_rows(f"DESCRIBE EXPERIMENT {EXPERIMENT_SCHEMA}.{experiment_name}")
+    try:
+        return set(json.loads(rows[0].get('summary') or '{}').get('pareto_frontier_runs') or []) if rows else set()
+    except (TypeError, ValueError):
+        return set()
+
+@st.cache_data(ttl=60, show_spinner=False)
 def dataset_versions(dataset_name):
     return [r['version'] for r in show_rows(f"SHOW VERSIONS IN DATASET {dataset_name}")]
 
@@ -6477,6 +6486,7 @@ $$;"""
             list_runs.clear()
             list_experiments.clear()
             experiment_error.clear()
+            experiment_frontier.clear()
     
     try:
         opt_spec = experiment_spec(selected_exp) or ""
@@ -6503,6 +6513,7 @@ $$;"""
         return
     
     candidates = []
+    frontier_runs = experiment_frontier(selected_exp)
     for r in runs:
         params = run_parameters(selected_exp, r['run']) if r['status'] != 'RUNNING' else {}
         m = r['metrics']
@@ -6515,7 +6526,7 @@ $$;"""
             'Parent': params.get('parent_candidate', ''),
             'Score': float(score) if score is not None else None,
             'Relative cost': float(m['cost_compared_to_seed']) if m.get('cost_compared_to_seed') is not None else None,
-            'Frontier': '⭐' if m.get('is_frontier') == 1 else '',
+            'Frontier': '⭐' if r['run'] in frontier_runs or m.get('is_frontier') == 1 else '',
             'function_impl': params.get('function_impl', ''),
             'function_name': params.get('function_name', '')
         })
