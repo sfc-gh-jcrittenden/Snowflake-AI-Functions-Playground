@@ -2,21 +2,45 @@
 -- Snowflake Cortex AI Functions Playground - Database Setup Script
 -- ============================================================================
 -- This script creates the AI_FUNCTIONS_PLAYGROUND database with all necessary tables,
--- stages, sample data, and deploys the Streamlit app directly from Git!
--- 
+-- stages, sample data, and AI function experiments, and deploys the Streamlit app
+-- directly from Git!
+--
+-- Run the whole script once in a Snowsight worksheet with a role that can use
+-- ACCOUNTADMIN (about 2 minutes; the pre-run optimization keeps running in the
+-- background for 10-15 minutes on serverless compute).
+--
 -- What this script does:
--- 1. Creates warehouse, database, and schema
+-- 1. Enables cross-region inference and creates the warehouses, database, and schema
 -- 2. Sets up Git integration to pull from the public repository
--- 3. Creates internal stages and loads sample files from Git
--- 4. Creates demo tables with Tasty Bytes themed data
--- 5. Deploys the Streamlit app directly from the Git repository
+-- 3. Creates internal stages for media files
+-- 4. Loads the sample files from Git into the stages
+-- 5. Creates demo tables with Tasty Bytes themed data
+-- 6. Creates the Evaluate & Optimize objects (seed AI function, dataset, file format)
+-- 7. Pre-runs AI function evaluations and an optimization so results are ready at demo time
+-- 8. Deploys the Streamlit app from the Git repository on the container runtime
+--
+-- Safe to re-run: re-running resets the sample tables, the dataset, and the
+-- pre-run experiments.
+--
+-- The app's "Setup & status" page checks every object below and shows the step
+-- that creates anything missing.
 --
 -- Repository: https://github.com/sfc-gh-jcrittenden/Snowflake-AI-Functions-Playground
 -- ============================================================================
 
 -- ============================================================================
--- STEP 1: CREATE WAREHOUSE, DATABASE, AND SCHEMA (SYSADMIN)
+-- STEP 1: CROSS-REGION INFERENCE, WAREHOUSES, DATABASE, AND SCHEMA
 -- ============================================================================
+
+-- ACCOUNTADMIN: account parameter and the privileges SYSADMIN needs for the app
+USE ROLE ACCOUNTADMIN;
+
+-- Many current models (Claude 5.5, Gemini 4, GPT-5.4, ...) are served only through cross-region inference
+ALTER ACCOUNT SET CORTEX_ENABLED_CROSS_REGION = 'ANY_REGION';
+
+-- The app runs on the Streamlit container runtime and installs its packages from Snowflake's PyPI mirror
+GRANT USAGE ON COMPUTE POOL SYSTEM_COMPUTE_POOL_CPU TO ROLE SYSADMIN;
+GRANT DATABASE ROLE SNOWFLAKE.PYPI_REPOSITORY_USER TO ROLE SYSADMIN;
 
 -- Use SYSADMIN role for database and warehouse creation
 USE ROLE SYSADMIN;
@@ -30,6 +54,13 @@ CREATE OR REPLACE WAREHOUSE AI_FUNCTIONS_PLAYGROUND_WH
     INITIALLY_SUSPENDED = TRUE
     COMMENT = 'Warehouse for Cortex AI Functions Playground Streamlit app and query execution';
 
+-- Create warehouse for Cortex Search (if not exists)
+CREATE WAREHOUSE IF NOT EXISTS CORTEX_SEARCH_WH
+    WAREHOUSE_SIZE = 'XSMALL'
+    AUTO_SUSPEND = 60
+    AUTO_RESUME = TRUE
+    INITIALLY_SUSPENDED = TRUE;
+
 -- Create database and schema
 CREATE DATABASE IF NOT EXISTS AI_FUNCTIONS_PLAYGROUND;
 USE DATABASE AI_FUNCTIONS_PLAYGROUND;
@@ -38,7 +69,7 @@ CREATE SCHEMA IF NOT EXISTS DEMO;
 USE SCHEMA DEMO;
 
 -- ============================================================================
--- STEP 2: CREATE GIT API INTEGRATION (ACCOUNTADMIN REQUIRED)
+-- STEP 2: GIT INTEGRATION AND REPOSITORY
 -- ============================================================================
 
 -- Switch to ACCOUNTADMIN - required for creating API integrations
@@ -54,14 +85,11 @@ CREATE OR REPLACE API INTEGRATION git_api_integration_ai_playground
 -- Grant usage on the integration to SYSADMIN
 GRANT USAGE ON INTEGRATION git_api_integration_ai_playground TO ROLE SYSADMIN;
 
--- ============================================================================
--- STEP 2b: CREATE GIT REPOSITORY (SYSADMIN)
--- ============================================================================
-
 -- Switch back to SYSADMIN for all remaining setup
 USE ROLE SYSADMIN;
 USE DATABASE AI_FUNCTIONS_PLAYGROUND;
 USE SCHEMA DEMO;
+USE WAREHOUSE AI_FUNCTIONS_PLAYGROUND_WH;
 
 -- Create Git repository integration for the public demo repository
 CREATE OR REPLACE GIT REPOSITORY AI_FUNCTIONS_PLAYGROUND_REPO
@@ -74,6 +102,7 @@ ALTER GIT REPOSITORY AI_FUNCTIONS_PLAYGROUND_REPO FETCH;
 -- ============================================================================
 -- STEP 3: CREATE INTERNAL STAGES FOR MEDIA FILES
 -- ============================================================================
+-- AI functions read staged files only from server-side encrypted stages with a directory table
 
 -- Stage for audio files (transcription demos)
 CREATE OR REPLACE STAGE AUDIO_STAGE
@@ -115,7 +144,6 @@ INTO @IMAGE_STAGE
 FROM @AI_FUNCTIONS_PLAYGROUND_REPO/branches/main/sample_files/images/;
 
 -- Copy supplier invoice documents (for AI_EXTRACT demos)
--- Note: folder name has spaces, so we use quotes
 COPY FILES
 INTO @SUPPLIER_DOCUMENTS_STAGE
 FROM @AI_FUNCTIONS_PLAYGROUND_REPO/branches/main/sample_files/supplier_invoice_documents/;
@@ -134,6 +162,10 @@ UNION ALL
 SELECT 'IMAGE_STAGE', COUNT(*) FROM DIRECTORY(@IMAGE_STAGE)
 UNION ALL
 SELECT 'SUPPLIER_DOCUMENTS_STAGE', COUNT(*) FROM DIRECTORY(@SUPPLIER_DOCUMENTS_STAGE);
+
+-- ============================================================================
+-- STEP 5: TABLES, SAMPLE DATA, AND VIEWS
+-- ============================================================================
 
 -- ============================================================================
 -- CREATE TABLES FOR STRUCTURED DATA
@@ -410,12 +442,6 @@ ORDER BY order_count DESC;
 GRANT USAGE ON DATABASE AI_FUNCTIONS_PLAYGROUND TO ROLE SYSADMIN;
 GRANT USAGE ON SCHEMA AI_FUNCTIONS_PLAYGROUND.DEMO TO ROLE SYSADMIN;
 
--- Create warehouse for Cortex Search (if not exists)
-CREATE WAREHOUSE IF NOT EXISTS CORTEX_SEARCH_WH
-    WAREHOUSE_SIZE = 'XSMALL'
-    AUTO_SUSPEND = 60
-    AUTO_RESUME = TRUE;
-
 -- Grant privileges on all tables
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA AI_FUNCTIONS_PLAYGROUND.DEMO TO ROLE SYSADMIN;
 
@@ -429,38 +455,180 @@ GRANT READ, WRITE ON STAGE AI_FUNCTIONS_PLAYGROUND.DEMO.IMAGE_STAGE TO ROLE SYSA
 GRANT SELECT ON ALL VIEWS IN SCHEMA AI_FUNCTIONS_PLAYGROUND.DEMO TO ROLE SYSADMIN;
 
 -- ============================================================================
--- VERIFICATION QUERIES
+-- STEP 6: EVALUATE & OPTIMIZE OBJECTS
 -- ============================================================================
+-- Seed AI function: a deliberately simple first-draft prompt the optimizer can rewrite
+CREATE OR REPLACE AI FUNCTION AI_FUNCTIONS_PLAYGROUND.DEMO.TRIAGE_TICKET_URGENCY(ISSUE_DESCRIPTION VARCHAR)
+RETURNS VARCHAR
+AS
+$$
+    SELECT AI_COMPLETE(
+    model=>'claude-haiku-4-5',
+    messages=>ARRAY_CONSTRUCT(
+        OBJECT_CONSTRUCT(
+            'role', 'system',
+            'content', 'You triage customer support tickets for a food truck company. Assign an urgency level to the ticket. Respond with exactly one word: High, Medium, or Low.'
+        ),
+        OBJECT_CONSTRUCT(
+            'role', 'user',
+            'content', 'Ticket: ' || ISSUE_DESCRIPTION
+        )
+    ),
+    response_format=>PARSE_JSON('{
+    "type": "json",
+    "schema": {
+        "type": "object",
+        "properties": {
+            "urgency": {
+                "type": "string",
+                "description": "Urgency level: exactly one of High, Medium, Low"
+            }
+        },
+        "required": [
+            "urgency"
+        ],
+        "additionalProperties": false
+    }
+}')
+):urgency::VARCHAR
+$$;
 
--- Verify food trucks
-SELECT COUNT(*) as food_truck_count FROM FOOD_TRUCKS;
+-- Labeled, versioned snapshot of the tickets; experiments score against version v1
+CREATE OR REPLACE DATASET AI_FUNCTIONS_PLAYGROUND.DEMO.TICKET_URGENCY_DS;
+ALTER DATASET AI_FUNCTIONS_PLAYGROUND.DEMO.TICKET_URGENCY_DS
+  ADD VERSION 'v1' FROM (
+    SELECT ticket_id, issue_description, urgency
+    FROM AI_FUNCTIONS_PLAYGROUND.DEMO.SUPPORT_TICKETS
+  );
 
--- Verify menu items
-SELECT COUNT(*) as menu_item_count FROM MENU_ITEMS;
+-- Reads the per-row eval_detail.json results on the Compare tab
+CREATE OR REPLACE FILE FORMAT AI_FUNCTIONS_PLAYGROUND.DEMO.EVAL_DETAIL_JSON_FMT
+    TYPE = JSON
+    NULL_IF = ()
+    STRIP_OUTER_ARRAY = TRUE
+    COMMENT = 'Reads per-row eval_detail.json artifacts from AI function experiments';
 
--- Verify customer reviews
-SELECT COUNT(*) as review_count FROM CUSTOMER_REVIEWS;
+-- ============================================================================
+-- STEP 7: PRE-RUN EXPERIMENTS (run asynchronously on serverless compute)
+-- ============================================================================
+-- Evaluations finish in about 2 minutes
+CREATE OR REPLACE EXPERIMENT AI_FUNCTIONS_PLAYGROUND.DEMO.TRIAGE_URGENCY_EVAL_SEED
+  TYPE = 'AI_FUNCTION_EVALUATION'
+  FROM SPECIFICATION $$
+query_text: |-
+  AI_FUNCTIONS_PLAYGROUND.DEMO.TRIAGE_TICKET_URGENCY(ISSUE_DESCRIPTION)
+metrics:
+  - name: exact_match
+dataset:
+  name: AI_FUNCTIONS_PLAYGROUND.DEMO.TICKET_URGENCY_DS
+  version: v1
+  ground_truth: URGENCY
+evaluation:
+  num_eval_runs: 1
+$$;
+EXECUTE EXPERIMENT AI_FUNCTIONS_PLAYGROUND.DEMO.TRIAGE_URGENCY_EVAL_SEED;
 
--- Verify support tickets
-SELECT COUNT(*) as ticket_count FROM SUPPORT_TICKETS;
-SELECT COUNT(*) as ticket_pii_count FROM SUPPORT_TICKETS_PII;
+CREATE OR REPLACE EXPERIMENT AI_FUNCTIONS_PLAYGROUND.DEMO.TRIAGE_URGENCY_EVAL_BUILTIN_CLASSIFY
+  TYPE = 'AI_FUNCTION_EVALUATION'
+  FROM SPECIFICATION $$
+query_text: |-
+  AI_CLASSIFY(ISSUE_DESCRIPTION, ['High', 'Medium', 'Low']):labels[0]::STRING
+metrics:
+  - name: exact_match
+dataset:
+  name: AI_FUNCTIONS_PLAYGROUND.DEMO.TICKET_URGENCY_DS
+  version: v1
+  ground_truth: URGENCY
+evaluation:
+  num_eval_runs: 1
+$$;
+EXECUTE EXPERIMENT AI_FUNCTIONS_PLAYGROUND.DEMO.TRIAGE_URGENCY_EVAL_BUILTIN_CLASSIFY;
 
--- Verify document parsing tables
-SELECT COUNT(*) as raw_docs_count FROM PARSE_DOC_RAW_TEXT;
-SELECT COUNT(*) as chunked_docs_count FROM PARSE_DOC_CHUNKED_TEXT;
+CREATE OR REPLACE EXPERIMENT AI_FUNCTIONS_PLAYGROUND.DEMO.TRIAGE_URGENCY_EVAL_BUILTIN_CLASSIFY_GUIDED
+  TYPE = 'AI_FUNCTION_EVALUATION'
+  FROM SPECIFICATION $$
+query_text: |-
+  AI_CLASSIFY(ISSUE_DESCRIPTION, [{'label': 'High', 'description': 'Food safety, illness, allergies, legal threats, double charges, or wrong orders needing immediate action'}, {'label': 'Medium', 'description': 'Food quality complaints, missing paid extras, or catering and event requests'}, {'label': 'Low', 'description': 'Compliments, job or franchise inquiries, receipts, and other non-urgent questions'}], {'task_description': 'Assign the support urgency of a food truck customer ticket'}):labels[0]::STRING
+metrics:
+  - name: exact_match
+dataset:
+  name: AI_FUNCTIONS_PLAYGROUND.DEMO.TICKET_URGENCY_DS
+  version: v1
+  ground_truth: URGENCY
+evaluation:
+  num_eval_runs: 1
+$$;
+EXECUTE EXPERIMENT AI_FUNCTIONS_PLAYGROUND.DEMO.TRIAGE_URGENCY_EVAL_BUILTIN_CLASSIFY_GUIDED;
 
--- Verify supplier invoice details table
-SELECT COUNT(*) as invoice_count FROM SUPPLIER_INVOICE_DETAILS;
+-- Ultra-light optimization: ~4-6 candidates per model, typically 10-15 minutes.
+-- When it finishes, use the app's Optimize tab to inspect the frontier and Deploy a winner.
+CREATE OR REPLACE EXPERIMENT AI_FUNCTIONS_PLAYGROUND.DEMO.TRIAGE_URGENCY_OPT_INITIAL
+  TYPE = 'AI_FUNCTION_OPTIMIZATION'
+  FROM SPECIFICATION $$
+function:
+  function_name: AI_FUNCTIONS_PLAYGROUND.DEMO.TRIAGE_TICKET_URGENCY
+metrics:
+  - name: exact_match
+dataset:
+  name: AI_FUNCTIONS_PLAYGROUND.DEMO.TICKET_URGENCY_DS
+  version: v1
+  column_mapping:
+    argument_mapping:
+      ISSUE_DESCRIPTION: ISSUE_DESCRIPTION
+    ground_truth: URGENCY
+optimization:
+  models: [claude-haiku-5-5, openai-gpt-5.4-mini, claude-sonnet-5-5]
+  reflection_model: claude-opus-5-5
+  algorithm: gepa
+  strategy: quality_first
+  budget: ultra-light
+$$;
+EXECUTE EXPERIMENT AI_FUNCTIONS_PLAYGROUND.DEMO.TRIAGE_URGENCY_OPT_INITIAL;
 
--- List all stages and verify file counts
-SHOW STAGES;
+-- ============================================================================
+-- STEP 8: CREATE STREAMLIT APP FROM GIT REPOSITORY
+-- ============================================================================
+-- This creates the Streamlit app directly from the Git repository on the container
+-- runtime (Python 3.11). Packages in pyproject.toml / uv.lock install from Snowflake's
+-- built-in PyPI mirror (SNOWFLAKE.SNOWPARK.PYPI_SHARED_REPOSITORY).
+-- The app will be available in the AI_FUNCTIONS_PLAYGROUND database
 
--- Detailed file listing per stage
-SELECT 'Files loaded from Git Repository:' as status;
-SELECT * FROM DIRECTORY(@AUDIO_STAGE);
-SELECT * FROM DIRECTORY(@DOCUMENT_STAGE);
-SELECT * FROM DIRECTORY(@IMAGE_STAGE);
-SELECT * FROM DIRECTORY(@SUPPLIER_DOCUMENTS_STAGE);
+-- Create the Streamlit app from Git repository
+CREATE OR REPLACE STREAMLIT AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_APP
+    FROM @AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_REPO/branches/main/
+    MAIN_FILE = 'app.py'
+    QUERY_WAREHOUSE = AI_FUNCTIONS_PLAYGROUND_WH
+    RUNTIME_NAME = 'SYSTEM$ST_CONTAINER_RUNTIME_PY3_11'
+    COMPUTE_POOL = SYSTEM_COMPUTE_POOL_CPU
+    TITLE = 'Cortex AI Functions Playground'
+    COMMENT = 'Snowflake Cortex AI Functions Playground - Interactive demo showcasing 14 AI functions, 4 helper functions, and AI function experiments';
+
+ALTER STREAMLIT AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_APP
+    SET ARTIFACT_REPOSITORIES = (SNOWFLAKE.SNOWPARK.PYPI_SHARED_REPOSITORY);
+
+-- Make the app live so roles with USAGE can open it
+ALTER STREAMLIT AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_APP ADD LIVE VERSION FROM LAST;
+
+-- Grant access to the Streamlit app
+GRANT USAGE ON STREAMLIT AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_APP TO ROLE PUBLIC;
+
+-- Show the Streamlit app URL
+SHOW STREAMLITS LIKE 'AI_FUNCTIONS_PLAYGROUND_APP' IN SCHEMA AI_FUNCTIONS_PLAYGROUND.DEMO;
+
+-- ============================================================================
+-- STEP 9: VERIFY
+-- ============================================================================
+SELECT 'AUDIO_STAGE' AS object, COUNT(*) AS items FROM DIRECTORY(@AUDIO_STAGE)        -- expect 10
+UNION ALL SELECT 'DOCUMENT_STAGE', COUNT(*) FROM DIRECTORY(@DOCUMENT_STAGE)            -- expect 2
+UNION ALL SELECT 'IMAGE_STAGE', COUNT(*) FROM DIRECTORY(@IMAGE_STAGE)                  -- expect 10
+UNION ALL SELECT 'SUPPLIER_DOCUMENTS_STAGE', COUNT(*) FROM DIRECTORY(@SUPPLIER_DOCUMENTS_STAGE)  -- expect 10
+UNION ALL SELECT 'FOOD_TRUCKS', COUNT(*) FROM FOOD_TRUCKS                              -- expect 10
+UNION ALL SELECT 'MENU_ITEMS', COUNT(*) FROM MENU_ITEMS                                -- expect 10
+UNION ALL SELECT 'CUSTOMER_REVIEWS', COUNT(*) FROM CUSTOMER_REVIEWS                    -- expect 40
+UNION ALL SELECT 'SUPPORT_TICKETS', COUNT(*) FROM SUPPORT_TICKETS                      -- expect 20
+UNION ALL SELECT 'SUPPORT_TICKETS_PII', COUNT(*) FROM SUPPORT_TICKETS_PII;             -- expect 20
+
+SHOW EXPERIMENTS IN SCHEMA AI_FUNCTIONS_PLAYGROUND.DEMO;
 
 -- ============================================================================
 -- OPTIONAL: MANUAL FILE UPLOAD INSTRUCTIONS
@@ -477,31 +645,7 @@ SELECT * FROM DIRECTORY(@SUPPLIER_DOCUMENTS_STAGE);
 -- PUT file:///path/to/your/file @STAGE_NAME AUTO_COMPRESS=FALSE;
 
 -- ============================================================================
--- STEP 5: CREATE STREAMLIT APP FROM GIT REPOSITORY
--- ============================================================================
--- This creates the Streamlit app directly from the Git repository
--- The app will be available in the AI_FUNCTIONS_PLAYGROUND database
-
--- Drop existing app if it exists (for clean reinstall)
-DROP STREAMLIT IF EXISTS AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_APP;
-
--- Create the Streamlit app from Git repository
-CREATE OR REPLACE STREAMLIT AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_APP
-    FROM @AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_REPO/branches/main/
-    MAIN_FILE = 'app.py'
-    QUERY_WAREHOUSE = AI_FUNCTIONS_PLAYGROUND_WH
-    COMMENT = 'Snowflake Cortex AI Functions Playground - Interactive demo showcasing 13 AI functions + 4 helper functions';
-
--- Grant access to the Streamlit app
-GRANT USAGE ON STREAMLIT AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_APP TO ROLE PUBLIC;
-
--- Show the Streamlit app URL
-SHOW STREAMLITS LIKE 'AI_FUNCTIONS_PLAYGROUND_APP' IN SCHEMA AI_FUNCTIONS_PLAYGROUND.DEMO;
-
-SELECT 'Streamlit app created! Access it via Snowsight > Streamlit or run: SHOW STREAMLITS;' as status;
-
--- ============================================================================
 -- END OF SETUP SCRIPT
 -- ============================================================================
 
-SELECT 'Database setup completed successfully! Sample files loaded from Git repository. Streamlit app deployed.' as status;
+SELECT 'Database setup completed successfully! Sample files loaded from Git repository. Streamlit app deployed. Open it from Snowsight > Projects > Streamlit and check the Setup & status page.' as status;

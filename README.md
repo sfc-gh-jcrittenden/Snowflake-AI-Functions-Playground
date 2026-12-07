@@ -5,22 +5,27 @@ Codebase for the Snowflake Cortex AI Functions Playground Streamlit app
 
 ## 🎯 Overview
 
-This demo application provides interactive examples of 12 core Cortex AI Functions with:
-- **36+ interactive examples** (3+ per function)
+This demo application provides interactive examples of 14 Cortex AI Functions plus 4 helper functions with:
+- **75+ interactive examples** (3+ per function)
 - **Fictitious Tasty Bytes data** (100 rows across 7 tables)
 - **Live SQL execution** with result display
 - **Copy-paste ready queries** for learning
-- **Complete database setup** (16 objects + sample files in 15 minutes)
+- **AI function experiments**: evaluate AI functions against labeled data and let Snowflake optimize prompts and models
+- **Setup & status page** that checks every object each page needs and shows the setup step that fixes anything missing
+- **Complete database setup** (one script: objects, sample files, pre-run experiments, and the app)
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ### Functions Showcased
 
 | Category | Functions |
 |----------|-----------|
-| **Generative AI** | AI_COMPLETE, AI_SUMMARIZE_AGG, AI_AGG |
+| **Generative AI** | AI_COMPLETE (incl. structured outputs, images, audio, Snowflake Decision), AI_SUMMARIZE, AI_SUMMARIZE_AGG, AI_AGG |
 | **Text Analysis** | AI_TRANSLATE, AI_SENTIMENT, AI_EXTRACT, AI_CLASSIFY, AI_FILTER, AI_REDACT |
 | **Similarity** | AI_SIMILARITY, AI_EMBED |
 | **Media** | AI_TRANSCRIBE, AI_PARSE_DOCUMENT |
 | **Helper Functions** | TO_FILE, AI_COUNT_TOKENS, PROMPT, TRY_COMPLETE |
+| **Experiments** | AI_FUNCTION_EVALUATION, AI_FUNCTION_OPTIMIZATION |
 
 ---
 
@@ -64,7 +69,23 @@ This demo application provides interactive examples of 12 core Cortex AI Functio
 | `REVIEW_ANALYTICS` | Aggregated review statistics by food truck |
 | `POPULAR_ITEMS` | Menu item popularity rankings |
 
-**Total Objects:** 2 warehouses, 1 database, 1 schema, 4 stages, 8 tables, 2 views = **18 database objects**
+### Evaluate & Optimize Objects
+| Object Type | Name | Description |
+|-------------|------|-------------|
+| AI Function | `TRIAGE_TICKET_URGENCY` | Seed support-ticket triage function the optimizer rewrites |
+| Dataset | `TICKET_URGENCY_DS` (version `v1`) | Labeled snapshot of `SUPPORT_TICKETS` used as ground truth |
+| File Format | `EVAL_DETAIL_JSON_FMT` | Reads per-row evaluation results |
+| Experiments | `TRIAGE_URGENCY_EVAL_SEED`, `..._BUILTIN_CLASSIFY`, `..._BUILTIN_CLASSIFY_GUIDED`, `TRIAGE_URGENCY_OPT_INITIAL` | Pre-run evaluations (~2 min) and an ultra-light optimization (~10-15 min) |
+
+### App
+| Object Type | Name | Description |
+|-------------|------|-------------|
+| Git Repository | `AI_FUNCTIONS_PLAYGROUND_REPO` | This repository, source of the sample files and app |
+| Streamlit | `AI_FUNCTIONS_PLAYGROUND_APP` | Container runtime (`SYSTEM_COMPUTE_POOL_CPU`), packages from `SNOWFLAKE.SNOWPARK.PYPI_SHARED_REPOSITORY` |
+
+**Total Objects:** 2 warehouses, 1 database, 1 schema, 4 stages, 8 tables, 2 views, 1 AI function, 1 dataset, 1 file format, 4 experiments, 1 Git repository, 1 Streamlit app
+
+The app creates a few more objects from its buttons during a demo: `DOCUMENT_SEARCH_SERVICE` (AI_PARSE_DOCUMENT), `MENU_EMBEDDINGS` (AI_EMBED), optimized AI functions deployed from optimization runs, and any experiments you launch.
 
 ---
 
@@ -82,25 +103,28 @@ This demo application provides interactive examples of 12 core Cortex AI Functio
 | 8 | **AI_EMBED** | Similarity | Vector embeddings for text and images |
 | 9 | **AI_REDACT** | Text Analysis | PII redaction and data anonymization |
 | 10 | **AI_TRANSCRIBE** | Media | Audio/video transcription |
-| 11 | **AI_PARSE_DOCUMENT** | Media | OCR and layout-aware document parsing |
-| 12 | **AI_SUMMARIZE_AGG** | Generative AI | Multi-row text summarization |
-| 13 | **AI_AGG** | Generative AI | Custom aggregation with prompts |
+| 11 | **AI_PARSE_DOCUMENT** | Media | OCR, layout-aware, and AGENTIC (charts and images) document parsing |
+| 12 | **AI_SUMMARIZE** | Generative AI | Summaries of text, images, and whole documents |
+| 13 | **AI_SUMMARIZE_AGG** | Generative AI | Multi-row text summarization |
+| 14 | **AI_AGG** | Generative AI | Custom aggregation with prompts |
 
-**At least 3 examples per function = 36+ interactive demos**
+**At least 3 examples per function = 75+ interactive demos**, plus the **Evaluate & Optimize** page for AI function experiments (`AI_FUNCTION_EVALUATION` / `AI_FUNCTION_OPTIMIZATION`).
 
 ---
 
 ## 📋 Prerequisites
 
 - **Snowflake Account** with Cortex AI enabled
+- **Cross-region inference** (`CORTEX_ENABLED_CROSS_REGION = 'ANY_REGION'`): the setup script turns it on, because many current models (Claude 5.5, Gemini 4, GPT-5.4) are served only cross-region
+- **Streamlit container runtime**: the app runs on `SYSTEM_COMPUTE_POOL_CPU` and installs packages from Snowflake's PyPI mirror; the setup script grants SYSADMIN `USAGE` on the compute pool and the `SNOWFLAKE.PYPI_REPOSITORY_USER` database role
 - **Role Privileges**:
-  - ACCOUNTADMIN (for Git API Integration setup)
+  - ACCOUNTADMIN (for the account parameter, compute pool and PyPI grants, and the Git API Integration)
   - SYSADMIN (for database/schema/table creation)
   - CREATE DATABASE, CREATE SCHEMA
   - CREATE TABLE, CREATE STAGE, CREATE VIEW  
   - CREATE STREAMLIT
   - SNOWFLAKE.CORTEX_USER database role
-- **Warehouse**: XSMALL Gen2
+- **Warehouse**: XSMALL
 
 ---
 
@@ -119,30 +143,35 @@ Choose your preferred installation method:
 
 The `setup_database.sql` script handles **everything automatically** using Snowflake's Git API Integration:
 
+✅ Turns on cross-region inference  
 ✅ Creates database, schema, and warehouses  
 ✅ Sets up Git API Integration to this repository  
 ✅ Loads all sample files (audio, images, documents) directly from Git  
 ✅ Creates all demo tables with sample data  
-✅ Deploys the Streamlit app directly from Git  
+✅ Creates the Evaluate & Optimize objects and pre-runs the experiments  
+✅ Deploys the Streamlit app directly from Git on the container runtime  
 
 ### Steps
 
 1. **Open a Snowflake Worksheet** in Snowsight
 
 2. **Copy and execute the entire `setup_database.sql` script**
-   - The script will use ACCOUNTADMIN for the Git API Integration setup
+   - The script uses ACCOUNTADMIN for the account parameter, grants, and Git API Integration
    - Then switches to SYSADMIN for all other operations
 
 3. **Wait for completion** (~3-5 minutes)
    - The script creates the Git integration
    - Fetches files from the repository
    - Copies sample files to internal stages
+   - Launches the evaluations and the optimization (they keep running in the background)
    - Deploys the Streamlit app
 
 4. **Launch the app**
    - Navigate to **Projects** → **Streamlit** in Snowsight
-   - Click on `AI_FUNCTIONS_PLAYGROUND_APP`
+   - Click on `AI_FUNCTIONS_PLAYGROUND_APP` (the first start takes a minute or two while the container installs packages)
    - Or run: `SHOW STREAMLITS IN SCHEMA AI_FUNCTIONS_PLAYGROUND.DEMO;`
+
+5. **Open the 🧰 Setup & status page** to confirm every page is ready. When the optimization finishes (~10-15 minutes), use **🧪 Evaluate & Optimize → 3 · Optimize** to inspect the candidates and deploy a winner.
 
 **That's it!** 🎉 The app is ready to use.
 
@@ -172,14 +201,13 @@ For detailed step-by-step manual installation instructions, follow the blog post
 The manual installation involves:
 1. Running the SQL setup script (without Git integration)
 2. Manually uploading sample files to stages via Snowsight UI
-3. Creating the Streamlit app and copy/pasting the `app.py` code
-4. Adding the `pypdfium2` package via the Packages menu
+3. Creating a container-runtime Streamlit app and adding `app.py`, `pyproject.toml`, and `.streamlit/config.toml`
 
 ### Manual Quick Reference
 
 #### Step 1: Create Database Objects
 
-Execute the table creation and data insertion portions of `setup_database.sql` (skip the Git integration sections).
+Execute the table creation and data insertion portions of `setup_database.sql` (skip the Git integration sections), plus steps 6-7 for the Evaluate & Optimize page.
 
 #### Step 2: Upload Sample Files Manually
 
@@ -199,9 +227,10 @@ Upload via Snowsight: **Data** → **Databases** → **AI_FUNCTIONS_PLAYGROUND**
 3. Settings:
    - Name: `AI_FUNCTIONS_PLAYGROUND_APP`
    - Location: `AI_FUNCTIONS_PLAYGROUND.DEMO`
-   - Warehouse: `AI_FUNCTIONS_PLAYGROUND_WH`
-4. Delete default code and paste entire `app.py` content
-5. Add `pypdfium2` package via the **Packages** menu
+   - Run on: **container**, compute pool `SYSTEM_COMPUTE_POOL_CPU`
+   - Query warehouse: `AI_FUNCTIONS_PLAYGROUND_WH`
+4. Replace the default code with the entire `app.py` content, and add `pyproject.toml`, `.streamlit/config.toml`, and `setup_database.sql` (read by the Setup & status page)
+5. Attach the artifact repository: `ALTER STREAMLIT AI_FUNCTIONS_PLAYGROUND.DEMO.AI_FUNCTIONS_PLAYGROUND_APP SET ARTIFACT_REPOSITORIES = (SNOWFLAKE.SNOWPARK.PYPI_SHARED_REPOSITORY);`
 6. Click **Run**
 
 ---
@@ -258,7 +287,10 @@ GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE YOUR_ROLE;
 **Solution:** Grant all required permissions (see Grant Access section above)
 
 ### "Stage does not exist"
-**Solution:** Re-run `setup_database.sql`
+**Solution:** Open the **🧰 Setup & status** page to see which step is missing, or re-run `setup_database.sql`
+
+### A model returns NULL or "model unavailable"
+**Solution:** Make sure cross-region inference is on (`SHOW PARAMETERS LIKE 'CORTEX_ENABLED_CROSS_REGION' IN ACCOUNT`). Model availability changes over time; the app's lists were verified in December 2026.
 
 ### Git API Integration Fails
 **Solution:** Ensure you have ACCOUNTADMIN privileges for creating API integrations:
@@ -271,8 +303,11 @@ USE ROLE ACCOUNTADMIN;
 **Check:**
 - Warehouse is running
 - App has AI_FUNCTIONS_PLAYGROUND database access
-- No syntax errors in app.py
-- `pypdfium2` package is installed (via environment.yml or Packages menu)
+- The app owner has `USAGE` on `SYSTEM_COMPUTE_POOL_CPU` and the `SNOWFLAKE.PYPI_REPOSITORY_USER` database role
+- `SHOW STREAMLITS` lists `SNOWFLAKE.SNOWPARK.PYPI_SHARED_REPOSITORY` under artifact repositories (needed to install `pypdfium2`)
+
+### An experiment shows no results
+**Check:** `DESCRIBE EXPERIMENT <name>`; the summary's `error_message` explains failed runs (for example, an optimizer model that isn't on the allowlist). The Evaluate & Optimize page shows the same message.
 
 ---
 
@@ -299,10 +334,12 @@ USE ROLE ACCOUNTADMIN;
 
 | File | Purpose | Details |
 |------|---------|---------|
-| `app.py` | Main Streamlit application | 4,800+ lines, 13 AI functions + 4 helper functions, 40+ examples |
-| `setup_database.sql` | Database setup script | Creates all objects, Git integration, auto-deploys app |
-| `environment.yml` | Python dependencies | Specifies pypdfium2 package for Streamlit |
+| `app.py` | Main Streamlit application | 6,800+ lines, 14 AI functions + 4 helper functions, Pricing Calculator, Evaluate & Optimize, Setup & status |
+| `setup_database.sql` | Database setup script | Creates all objects, Git integration, pre-run experiments, auto-deploys app |
+| `pyproject.toml` | Python dependencies | Container runtime packages (`pypdfium2`), installed from Snowflake's PyPI mirror |
+| `.streamlit/config.toml` | Streamlit config | Pins the light theme |
 | `sample_files/` | Unstructured data files | 10 audio, 10 images, 12 PDFs for stages |
+| `CHANGELOG.md` | Change log | What changed in each version |
 | `README.md` | Complete documentation | Setup, troubleshooting, customization |
 
 
@@ -311,7 +348,7 @@ USE ROLE ACCOUNTADMIN;
 ## 🚀 Customization
 
 ### Change Branding
-Edit `app.py` lines 29-33:
+Edit `app.py` lines 43-47:
 ```python
 SNOWFLAKE_BLUE = "#29B5E8"  # Change to your brand color
 ```
@@ -334,12 +371,13 @@ show_example_card("New Example Title", "Description", 4)
 
 Your deployment is successful when:
 
-- ✅ Database has 18+ objects created (2 warehouses, 4 stages, 8 tables, 2 views)
+- ✅ Database has all objects created (2 warehouses, 4 stages, 8 tables, 2 views, plus the Evaluate & Optimize objects)
 - ✅ Tables contain 100 rows of sample data (80 in core tables + 20 PII tickets)
-- ✅ Streamlit app loads without errors
-- ✅ All 13+ function pages accessible via sidebar
+- ✅ Streamlit app loads without errors and **🧰 Setup & status** shows every page ready
+- ✅ All 19 pages accessible via sidebar
 - ✅ SQL queries execute and return results
 - ✅ Sample files present in all 4 internal stages
+- ✅ `SHOW EXPERIMENTS IN SCHEMA AI_FUNCTIONS_PLAYGROUND.DEMO` lists the 4 pre-run experiments
 
 ---
 
@@ -364,4 +402,4 @@ This demo application is provided as-is for educational and demonstration purpos
 
 **Built with ❄️ Snowflake + Cursor | Powered by Cortex AI**
 
-**Version 2.0** | Last Updated: December 2025
+**Version 3.0** | Last Updated: December 2026
