@@ -5744,9 +5744,9 @@ def page_pricing_calculator():
             "💵 Price per Credit (USD)",
             min_value=0.01,
             max_value=100.0,
-            value=3.00,
+            value=2.00,
             step=0.10,
-            help="Enter your Snowflake credit price. Standard is around $2-3."
+            help="Price per AI Credit. On Demand is $2.00 (Global) or $2.20 (Regional) per the Credit Consumption Table; enter your contracted rate if different."
         )
         
         selected_function = st.selectbox(
