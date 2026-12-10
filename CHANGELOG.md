@@ -2,6 +2,12 @@
 
 All notable changes to the Snowflake Cortex AI Functions Playground.
 
+## [3.0.1] - December 2026
+
+### Fixes
+- **🧪 Evaluate & Optimize: Pareto frontier marked again.** Optimization runs no longer carry an `is_frontier` metric; the frontier is now listed only in the `pareto_frontier_runs` field of the `DESCRIBE EXPERIMENT` summary. The run table reads it from there (cached for 60 seconds; Refresh clears it), so the ⭐ shows on frontier runs again.
+- **💰 Pricing Calculator: $2.00 default credit price.** AI functions bill in AI Credits, which are $2.00 On Demand (Global) or $2.20 (Regional) in Table 2(b) of the [Credit Consumption Table](https://www.snowflake.com/legal-files/CreditConsumptionTable.pdf), whatever the cloud, region, or edition. The default was $3.00, a Platform Credit price, which overstated estimates by 50%. Enter your contracted rate if it's different.
+
 ## [3.0] - December 2026
 
 Brings the playground up to date with the current Cortex AI Functions, models, and Streamlit runtime, and adds AI function experiments. Every model list and example was run against a live account in December 2026.
